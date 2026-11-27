@@ -6,7 +6,7 @@
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.FIREBASE_CONFIG={"apiKey": "AIzaSyBQ4bB_yzoGGr5XpLM0Jya1VJpcUn7pNgg", "authDomain": "muretto-endurance.firebaseapp.com", "projectId": "muretto-endurance", "storageBucket": "muretto-endurance.firebasestorage.app", "messagingSenderId": "413426766374", "appId": "1:413426766374:web:3f2467838c942668954ce7"};window.MURETTO_TEAM="t-vxEz8gsoLzxnsuRhw2YI48C7";</script>
+<script>window.FIREBASE_CONFIG={"apiKey": "AIzaSyBQ4bB_yzoGGr5XpLM0Jya1VJpcUn7pNgg", "authDomain": "muretto-endurance.firebaseapp.com", "projectId": "muretto-endurance", "storageBucket": "muretto-endurance.firebasestorage.app", "messagingSenderId": "413426766374", "appId": "1:413426766374:web:3f2467838c942668954ce7"};window.MURETTO_TEAM="t-vxEz8gsoLzxnsuRhw2YI48C7";window.MURETTO_TIMING_URL="https://tiny-meadow-1196muretto-timing.theb-quiz.workers.dev/";</script>
 </head>
 <body>
 <title>Muretto Endurance</title>
@@ -491,6 +491,7 @@ function render(){
   const fn={panoramica:vPanoramica,gare:vGare,piloti:vPiloti,strategia:vStrategia,live:vLive,costi:vCosti}[route];
   v.innerHTML=fn();
   bind[route]&&bind[route]();
+  if(route==="live")renderTiming();
   tick();
 }
 
@@ -624,12 +625,13 @@ function vLive(){
       <label class="fld">Partenza effettiva <small>lascia vuoto per adesso</small><input id="start-at" data-keep type="time" step="1"></label></div>
       <div class="row"><button class="btn primary big-btn" id="start-race"${ds.length?"":" disabled"}>Avvia gara</button></div>
       ${ds.length?"":`<p class="muted">Aggiungi i piloti e scegli l'equipaggio in Strategia.</p>`}
-    </div>${kartPanel(r)}`;
+    </div>${TIMING_URL?`<div class="panel" id="timing-panel"></div>`:""}${kartPanel(r)}`;
   }
   const fin=!!ls.L.finishedAt,nextId=ls.next&&ls.next!==ls.cur.driverId?ls.next:(ds.find(d=>d.id!==ls.cur.driverId)||ds[0]||{}).id;
   return head+`
   <div class="board" id="tick-clock" aria-live="off"></div>
   <div id="tick-proj"></div>
+  ${TIMING_URL?`<div class="panel" id="timing-panel"></div>`:""}
   <div class="grid g2">
     <div class="panel stint-card" id="tick-stint" style="border-left-color:${dColor(ls.cur.driverId)}"></div>
     <div class="panel">
@@ -653,7 +655,7 @@ function vLive(){
   </div>${kartPanel(r)}`;
 }
 function kartBest(r,n,st){
-  const k=kartInfo(r,n)||{},seen=(k.seen||[]).map(x=>[lapSec(x.lap),x.lap]).filter(x=>x[0]).sort((a,b)=>a[0]-b[0]);
+  const k=kartInfo(r,n)||{},seen=[...(k.seen||[]),...Object.values(k.seenT||{})].map(x=>[lapSec(x.lap),x.lap]).filter(x=>x[0]).sort((a,b)=>a[0]-b[0]);
   const s=st&&st[n];const ours=s&&s.best?[s.best,s.bestTxt]:null;
   const all=[...seen,...(ours?[ours]:[])].sort((a,b)=>a[0]-b[0]);
   return{seenBest:seen[0]||null,seenN:seen.length,ours,best:all[0]||null};
@@ -824,6 +826,7 @@ const RACE_F=[
   {key:"startTime",label:"Orario partenza",type:"time"},
   {key:"durationMin",label:"Durata (minuti)",type:"number",req:true,hint:"6 ore = 360"},
   {key:"kart",label:"Kart di partenza",hint:"numero"},
+  {key:"timingName",label:"Nome team nel live timing",hint:"come appare sul tabellone"},
   {key:"minCrew",label:"Piloti minimi per team",type:"number"},
   {key:"entryFee",label:"Iscrizione per team (€)",type:"number",step:"0.01"},
   {key:"pitStops",label:"Cambi pilota obbligatori",type:"number"},
@@ -917,7 +920,9 @@ const bind={
       const x=clone(S.races[r.id]);const ls=liveState({...x},Date.now());const nd=$("#pit-drv").value;
       const mn=num(x.minStintMin)*60000,rate=$("#pit-rate").value;
       if(rate&&ls.cur.kart)rateKart(x,ls.cur.kart,rate);
-      x.live.events.push({at:Date.now(),driverId:nd,kart:$("#pit-kart").value.trim()||null,prevBestLap:$("#pit-lap").value.trim()||null});
+      const tses=tSession(),our=tses&&tses.live?tOur(x,tses.rows):null,prevEv=x.live.events[x.live.events.length-1]||{};
+      let lapTxt=$("#pit-lap").value.trim();if(!lapTxt&&our){const b=bestBetween(our,prevEv.lapStart);if(b)lapTxt=fmtLap(b)}
+      x.live.events.push({at:Date.now(),driverId:nd,kart:$("#pit-kart").value.trim()||null,prevBestLap:lapTxt||null,lapStart:our&&our.giri!=null?our.giri:null});
       save("races",r.id,x);
       toast(mn&&ls.stintMs<mn?`Cambio registrato, ma lo stint era sotto il minimo (${fmtMS(ls.stintMs)}).`:`Cambio registrato: in pista ${dName(nd)}`);
     };
@@ -1004,6 +1009,87 @@ function readFlyer(file){
 }
 document.addEventListener("click",e=>{if(e.target.closest('[data-act="from-flyer"]')&&sampleFn)pickFlyer()});
 
+/* ---------- live timing del kartodromo (PGK: stato.json via ponte) ---------- */
+const TIMING_URL=window.MURETTO_TIMING_URL||"";
+let T=null,tErr=null,tAt=0,tTimer=null,tOurId=null,tBusy=false;
+const tPrev={};
+function fmtLap(s){if(!s)return"—";s=Number(s);const m=Math.floor(s/60),x=s-m*60;return m?`${m}:${x.toFixed(3).padStart(6,"0")}`:x.toFixed(3)}
+function median(a){const b=a.filter(Boolean).sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:0}
+function tSession(){
+  if(!T)return null;
+  if(T.classifica&&T.classifica.length)return{s:T.sessione||{},rows:T.classifica,live:T.stato!=="attesa",best:T.giroMigliore};
+  const p=T.precedente;return p&&p.classifica&&p.classifica.length?{s:p,rows:p.classifica,live:false,best:p.giroMigliore}:null;
+}
+/* soste di ogni team ricavate dai tempi: un giro di oltre 30" sopra la mediana è un passaggio ai box */
+function teamPits(p){
+  const tp=p.tempi||[],m=median(tp.map(x=>x.t)),isPit=x=>m&&x.t>m+30;
+  const pits=tp.filter(isPit).map(x=>x.g),last=pits.length?pits[pits.length-1]:0;
+  const since=tp.filter(x=>x.g>last&&!isPit(x)).map(x=>x.t);
+  return{n:pits.length,last,lapsSince:Math.max(0,(p.giri||0)-last),bestSince:since.length?Math.min(...since):null};
+}
+function bestBetween(p,fromLap){const t=(p&&p.tempi||[]).filter(x=>x.g>(fromLap||0)).map(x=>x.t),m=median((p&&p.tempi||[]).map(x=>x.t));const ok=t.filter(x=>!m||x<=m+30);return ok.length?Math.min(...ok):null}
+function tOur(r,rows){
+  if(!rows)return null;
+  if(tOurId){const x=rows.find(p=>p.id===tOurId);if(x)return x}
+  const n=String(r&&r.timingName||"").trim().toUpperCase();let x=null;
+  if(n)x=rows.find(p=>String(p.nome||"").toUpperCase()===n)||rows.find(p=>String(p.nome||"").toUpperCase().includes(n));
+  if(!x&&r){const ls=liveState(r,Date.now());const k=ls&&ls.cur.kart;if(k)x=rows.find(p=>String(p.kart)===String(k))}
+  if(x)tOurId=x.id;return x;
+}
+function addKartTimingLap(r,n,sec,key){
+  if(n==null||!sec)return;n=String(n);const id=kartId(r.track,n),k=clone(S.karts[id]);
+  if(k.seenT&&k.seenT[key])return;
+  const seenT={...(k.seenT||{}),[key]:{lap:fmtLap(sec),at:Date.now()}};const ks=Object.keys(seenT);if(ks.length>40)delete seenT[ks[0]];
+  save("karts",id,{...k,track:r.track||"",number:n,rating:k.rating||"",notes:k.notes||"",seen:k.seen||[],seenT,updatedAt:Date.now()});
+}
+/* quando un team cambia kart, il suo miglior giro con il kart lasciato finisce nei tempi visti di quel kart */
+function onTiming(){
+  const ses=tSession(),r=currentRace();if(!ses||!ses.live||!r)return;
+  const ls=liveState(r,Date.now());if(!ls||ls.L.finishedAt)return;
+  for(const p of ses.rows){
+    const tp=teamPits(p),pv=tPrev[p.id];
+    if(pv&&p.kart!=null&&pv.kart!=null&&String(pv.kart)!==String(p.kart)&&pv.bestSince)addKartTimingLap(r,pv.kart,pv.bestSince,`${ses.s.numero||"s"}-${p.id}-${pv.last}`);
+    tPrev[p.id]={kart:p.kart,bestSince:tp.bestSince,last:tp.last};
+  }
+}
+async function pollTiming(){
+  if(!TIMING_URL||tBusy)return;tBusy=true;
+  try{const res=await fetch(TIMING_URL,{cache:"no-store"});if(!res.ok)throw new Error(String(res.status));T=await res.json();tErr=null;tAt=Date.now();onTiming()}
+  catch(e){tErr="Live timing non raggiungibile: riprovo da solo."}
+  finally{tBusy=false}
+  renderTiming();
+}
+function startTiming(){if(!TIMING_URL||tTimer)return;pollTiming();tTimer=setInterval(()=>{if(!document.hidden&&route==="live")pollTiming()},2000)}
+function timingAlerts(r,our){
+  const ls=liveState(r,Date.now());if(!ls||ls.L.finishedAt||!our)return"";
+  const out=[];
+  if(our.box)out.push(`<div class="alert warn">Il timing vi segnala ai box.</div>`);
+  if(our.kart!=null&&ls.cur.kart&&String(our.kart)!==String(ls.cur.kart))
+    out.push(`<div class="alert info row" style="justify-content:space-between">Nel timing ora avete il kart #${esc(our.kart)}, nel muretto risulta il #${esc(ls.cur.kart)}.<button class="btn sm primary" data-fill-kart="${esc(our.kart)}">Usa #${esc(our.kart)} nel cambio</button></div>`);
+  else if(our.kart!=null&&!ls.cur.kart)
+    out.push(`<div class="alert info row" style="justify-content:space-between">Il timing vi vede con il kart #${esc(our.kart)}.<button class="btn sm" data-fill-kart="${esc(our.kart)}">Usa #${esc(our.kart)} nel cambio</button></div>`);
+  return out.join("");
+}
+function renderTiming(){
+  const el=$("#timing-panel");if(!el)return;
+  const r=currentRace();const ses=tSession();
+  if(!ses){el.innerHTML=`<div class="row"><h2 class="sec">Live timing</h2><span class="sp"></span><span class="pill">${tErr?"non raggiungibile":"in attesa"}</span></div><p class="hint">${esc(tErr||"Collegamento al timing del kartodromo in corso…")}</p>`;return}
+  const req=num(r&&r.pitStops),our=tOur(r,ses.rows),age=Math.round((Date.now()-tAt)/1000);
+  const st=ses.live?`<span class="pill bad">● In corso</span>`:T&&T.classifica&&T.classifica.length?`<span class="pill">Finita</span>`:`<span class="pill">Ultima sessione</span>`;
+  const rem=ses.live&&ses.s.rimanenteSec?`<span class="pill acc mono">rimangono ${fmtClock(ses.s.rimanenteSec*1000)}</span>`:"";
+  const rows=ses.rows.map(p=>{const tp=teamPits(p),me=our&&p.id===our.id;
+    const gap=p.posizione===1?"—":p.distaccoGiri?`+${p.distaccoGiri} g`:p.distacco!=null?"+"+Number(p.distacco).toFixed(3):"";
+    return `<tr class="${me?"st-cur":""}"><td class="num">${p.posizione??""}</td><td class="num"><b>#${esc(p.kart??"?")}</b></td><td>${esc(p.nome||"")}${me?` <span class="pill acc">noi</span>`:""}</td><td class="num r">${p.giri??""}</td><td class="num r">${fmtLap(p.ultimo)}</td><td class="num r">${fmtLap(p.migliore)}</td><td class="num r">${esc(gap)}</td><td class="num r">${req?`<span class="pill ${tp.n>=req?"good":""}">${tp.n}/${req}</span>`:tp.n}</td><td class="num r">${tp.lapsSince}</td><td class="num r">${fmtLap(tp.bestSince)}</td><td>${p.box?`<span class="pill warn">box</span>`:""}</td></tr>`}).join("");
+  let strip="";
+  if(our){const tp=teamPits(our);strip=`<div class="kv"><div><span class="label">Posizione</span><b>P${esc(our.posizione??"–")}</b></div><div><span class="label">Giri</span><b>${esc(our.giri??"–")}</b></div><div><span class="label">Ultimo</span><b>${fmtLap(our.ultimo)}</b></div><div><span class="label">Migliore</span><b>${fmtLap(our.migliore)}</b></div><div><span class="label">Soste (timing)</span><b>${tp.n}${req?" / "+req:""}</b></div><div><span class="label">Giri nello stint</span><b>${tp.lapsSince}</b></div><div><span class="label">Kart</span><b>#${esc(our.kart??"?")}</b></div></div>${timingAlerts(r,our)}`}
+  else strip=`<p class="hint">Non trovo il vostro team nel timing. Scrivi il nome come appare sul tabellone in Gare → Regolamento → "Nome team nel live timing", oppure registra il kart in partenza.</p>`;
+  el.innerHTML=`<div class="row"><div><h2 class="sec">Live timing · ${esc(ses.s.titolo||"")}</h2><p class="hint">Dati ufficiali del kartodromo, aggiornati ogni 2 secondi${tAt?` · ultimo ${age}s fa`:""}${tErr?" · "+esc(tErr):""}.${ses.best?` Giro migliore: <b class="mono">${fmtLap(ses.best.tempo)}</b> ${esc(ses.best.nome||"")} (kart #${esc(ses.best.kart??"?")}).`:""}</p></div><span class="sp"></span>${rem}${st}</div>
+  ${strip}
+  <div class="tbl-wrap"><table><thead><tr><th>Pos</th><th>Kart</th><th>Team</th><th class="r">Giri</th><th class="r">Ultimo</th><th class="r">Migliore</th><th class="r">Distacco</th><th class="r">Soste</th><th class="r">Giri stint</th><th class="r">Best stint</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="hint">Soste e giri stint sono stimati dai tempi: un giro più lento di 30 secondi rispetto al solito conta come passaggio ai box. Quando un team cambia kart, il suo miglior giro con il kart lasciato va nei tempi visti di quel kart.</p>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fill-kart]");if(!b)return;const i=$("#pit-kart");if(i){i.value=b.dataset.fillKart;i.dispatchEvent(new Event("input"));i.focus();i.scrollIntoView({block:"center",behavior:"smooth"})}});
+
 /* ---------- tema chiaro / scuro ---------- */
 function applyTheme(t){
   const root=document.documentElement;
@@ -1026,6 +1112,7 @@ $("#rail-toggle").onclick=()=>{railMin=!railMin;try{localStorage.setItem("murett
 setRoute();
 initStore();
 initSample();
+startTiming();
 })();
 </script>
 
