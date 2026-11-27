@@ -416,8 +416,10 @@ function raceSelect(r,idAttr){
 }
 
 /* ---------- strategia ---------- */
+function startOf(r){const c=crew(r);if(c.includes(r.startDriverId))return r.startDriverId;const p=r.plan&&r.plan[0]&&r.plan[0].driverId;return c.includes(p)?p:(c[0]||null)}
 function genPlan(r){
-  const D=num(r.durationMin),ids=crew(r);if(!ids.length||!D)return[];
+  const D=num(r.durationMin);let ids=crew(r);if(!ids.length||!D)return[];
+  const s0=ids.indexOf(startOf(r));if(s0>0)ids=[...ids.slice(s0),...ids.slice(0,s0)];
   let n=Math.max(1,num(r.pitStops)+1);const mx=num(r.maxStintMin)||Infinity;
   while(D/n>mx&&n<200)n++;
   const base=Math.floor(D/n),rem=D-base*n,plan=[];
@@ -588,6 +590,7 @@ function vStrategia(){
   <div class="panel">
     <h2 class="sec">Equipaggio</h2>
     ${ds.length?`<div class="row">${ds.map(d=>`<button class="chip" data-crew="${esc(d.id)}" aria-pressed="${crew(r).includes(d.id)}"><span class="sw" style="background:${dColor(d.id)}"></span>${esc(d.name)}${d.weight?` <span class="muted small mono">${num(d.weight)} kg</span>`:""}</button>`).join("")}</div>`:`<p class="muted">Aggiungi prima i piloti nella sezione Piloti.</p>`}
+    ${crew(r).length?`<label class="fld" style="max-width:340px">Pilota in partenza<select id="start-driver" data-keep>${crew(r).map(id=>`<option value="${esc(id)}"${id===startOf(r)?" selected":""}>${esc(dName(id))}</option>`).join("")}</select></label>`:""}
     <div class="row"><button class="btn primary" id="gen-plan"${crew(r).length?"":" disabled"}>${plan.length?"Rigenera piano automatico":"Genera piano automatico"}</button><span class="muted small">Divide la gara in stint uguali rispettando cambi obbligatori e stint massimo, alternando l'equipaggio.</span></div>
   </div>
   ${plan.length?`<div class="panel">
@@ -613,7 +616,7 @@ function vLive(){
   const ls=liveState(r,Date.now()),cr=crew(r),ds=cr.length?cr.map(drv):drivers();
   const head=`<div class="head"><div><h1>Live gara</h1><p>${esc(r.name)}${r.kart?" · kart #"+esc(r.kart):""}</p></div><div style="min-width:260px">${raceSelect(r,"race-sel")}</div></div>`;
   if(!ls){
-    const first=r.plan&&r.plan[0]?r.plan[0].driverId:(ds[0]&&ds[0].id);
+    const first=startOf(r)||(ds[0]&&ds[0].id);
     return head+`<div class="panel"><h2 class="sec">Pronti alla partenza</h2>
       <p class="muted" style="margin:0">Avvia il cronometro al via ufficiale. Il tempo è condiviso: chiunque apra il muretto vede lo stesso orologio.</p>
       <div class="grid g3"><label class="fld">Pilota in partenza<select id="start-drv" data-keep>${ds.map(d=>`<option value="${esc(d.id)}"${d.id===first?" selected":""}>${esc(d.name)}</option>`).join("")}</select></label>
@@ -882,6 +885,9 @@ const bind={
     const r=currentRace();if(!r)return;
     const sel=$("#race-sel");if(sel)sel.onchange=()=>{setCur(sel.value);render()};
     document.querySelectorAll("[data-crew]").forEach(b=>b.onclick=()=>{const x=clone(S.races[r.id]);const ids=new Set(x.driverIds||[]);ids.has(b.dataset.crew)?ids.delete(b.dataset.crew):ids.add(b.dataset.crew);x.driverIds=drivers().map(d=>d.id).filter(id=>ids.has(id));save("races",r.id,x)});
+    const sd=$("#start-driver");if(sd)sd.onchange=()=>{const x=clone(S.races[r.id]);const old=startOf(x),nw=sd.value;x.startDriverId=nw;
+      if(x.plan&&x.plan.length&&old&&old!==nw)x.plan=x.plan.map(st=>({...st,driverId:st.driverId===old?nw:st.driverId===nw?old:st.driverId}));
+      save("races",r.id,x);toast(`In partenza: ${dName(nw)}`)};
     const g=$("#gen-plan");if(g)g.onclick=()=>{const x=clone(S.races[r.id]);x.plan=genPlan({...x});save("races",r.id,x);toast("Piano generato")};
     const mut=f=>{const x=clone(S.races[r.id]);x.plan=x.plan||[];f(x.plan,x);save("races",r.id,x)};
     document.querySelectorAll("[data-st-drv]").forEach(s=>s.onchange=()=>mut(p=>p[+s.dataset.stDrv].driverId=s.value));
