@@ -616,6 +616,13 @@ function vLive(){
   if(!r)return `<div class="head"><div><h1>Live gara</h1></div></div>${emptyStart()}`;
   const ls=liveState(r,Date.now()),cr=crew(r),ds=cr.length?cr.map(drv):drivers();
   const head=`<div class="head"><div><h1>Live gara</h1><p>${esc(r.name)}${r.kart?" · kart #"+esc(r.kart):""}</p></div><div style="min-width:260px">${raceSelect(r,"race-sel")}</div></div>`;
+  if(!ls&&r.live&&r.live.armed){
+    return head+`<div class="panel stint-card" style="border-left-color:var(--bad)"><div class="row"><h2 class="sec">In attesa del via ufficiale</h2><span class="sp"></span><span class="pill bad">● pronto</span></div>
+      <p class="hint">Il cronometro parte da solo, all'orario esatto, quando il live timing del kartodromo segnala l'inizio della gara. Tieni aperta questa pagina su almeno un telefono.</p>
+      <div class="kv"><div><span class="label">Pilota in partenza</span><b>${esc(dName(r.live.driverId))}</b></div><div><span class="label">Kart</span><b>${r.live.kart?"#"+esc(r.live.kart):"dal timing"}</b></div><div><span class="label">In attesa da</span><b>${esc(TIME.format(new Date(r.live.armedAt)))}</b></div></div>
+      <div class="row"><button class="btn" id="arm-now">Parti adesso a mano</button><button class="btn danger" id="arm-cancel">Annulla</button></div>
+    </div>${TIMING_URL?`<div class="panel" id="timing-panel"></div>${sessionsPanel(r)}`:""}${kartPanel(r)}`;
+  }
   if(!ls){
     const first=startOf(r)||(ds[0]&&ds[0].id);
     return head+`<div class="panel"><h2 class="sec">Pronti alla partenza</h2>
@@ -623,7 +630,7 @@ function vLive(){
       <div class="grid g3"><label class="fld">Pilota in partenza<select id="start-drv" data-keep>${ds.map(d=>`<option value="${esc(d.id)}"${d.id===first?" selected":""}>${esc(d.name)}</option>`).join("")}</select></label>
       <label class="fld">Kart in partenza <small>numero</small><input id="start-kart" data-keep class="num" type="text" inputmode="numeric" value="${esc(r.kart||"")}"></label>
       <label class="fld">Partenza effettiva <small>lascia vuoto per adesso</small><input id="start-at" data-keep type="time" step="1"></label></div>
-      <div class="row"><button class="btn primary big-btn" id="start-race"${ds.length?"":" disabled"}>Avvia gara</button></div>
+      <div class="row"><button class="btn primary big-btn" id="start-race"${ds.length?"":" disabled"}>Avvia gara</button>${TIMING_URL?`<span class="hint">Senza orario, il cronometro aspetta il via ufficiale dal live timing.</span>`:""}</div>
       ${ds.length?"":`<p class="muted">Aggiungi i piloti e scegli l'equipaggio in Strategia.</p>`}
     </div>${TIMING_URL?`<div class="panel" id="timing-panel"></div>${sessionsPanel(r)}`:""}${kartPanel(r)}`;
   }
@@ -908,8 +915,12 @@ const bind={
     const st=$("#start-race");if(st)st.onclick=()=>{
       let at=Date.now();const v=$("#start-at").value;
       if(v){const [h,m,s]=v.split(":").map(Number);const d=new Date();d.setHours(h,m,s||0,0);if(d.getTime()>Date.now()+60000)d.setDate(d.getDate()-1);at=d.getTime()}
-      const x=clone(S.races[r.id]);x.live={startedAt:at,events:[{at,driverId:$("#start-drv").value,kart:$("#start-kart").value.trim()||null}]};save("races",r.id,x);toast("Gara avviata");
+      const x=clone(S.races[r.id]);
+      if(!v&&TIMING_URL){x.live={armed:true,armedAt:Date.now(),driverId:$("#start-drv").value,kart:$("#start-kart").value.trim()||null};save("races",r.id,x);toast("In attesa del via ufficiale dal live timing");pollTiming();return}
+      x.live={startedAt:at,events:[{at,driverId:$("#start-drv").value,kart:$("#start-kart").value.trim()||null}]};save("races",r.id,x);toast("Gara avviata");
     };
+    const an=$("#arm-now");if(an)an.onclick=()=>{const x=clone(S.races[r.id]);const L=x.live||{};const at=Date.now();x.live={startedAt:at,events:[{at,driverId:L.driverId,kart:L.kart||null}]};save("races",r.id,x);toast("Gara avviata a mano")};
+    const ac=$("#arm-cancel");if(ac)ac.onclick=()=>{const x=clone(S.races[r.id]);delete x.live;save("races",r.id,x);toast("Attesa annullata")};
     const pk=$("#pit-kart"),pki=$("#pit-kart-info");
     if(pk&&pki)pk.oninput=()=>{const n=pk.value.trim();if(!n){pki.innerHTML="";return}const k=kartInfo(r,n),b=kartBest(r,n,kartStats(r));
       const parts=[];if(k&&RATE[k.rating])parts.push(`<span class="pill ${RATE[k.rating][0]}">${RATE[k.rating][1]}</span>`);
@@ -1042,7 +1053,7 @@ function stintTime(p,live){
   const since=live&&p.ultimoTransito&&!p.bandiera?Math.max(0,(Date.now()-new Date(p.ultimoTransito).getTime())/1000):0;
   return laps+since;
 }
-function sesKind(s){const t=(String(s&&s.titolo||"")+" "+String(s&&s.modo||"")).toUpperCase();if(/QUALI/.test(t))return"Qualifiche";if(/GARA|RACE/.test(t))return"Gara";if(/LIBER|PROV|PRACT|LIVE/.test(t))return"Libere";return"Sessione"}
+function sesKind(s){const t=(String(s&&s.titolo||"")+" "+String(s&&s.modo||"")).toUpperCase();if(/QUALI/.test(t))return"Qualifiche";if(/GARA|RACE|ENDURANCE/.test(t)||(s&&s.modo==="gara"))return"Gara";if(/LIBER|PROV|PRACT|LIVE/.test(t))return"Libere";return"Sessione"}
 const KIND_PILL={Libere:"",Qualifiche:"acc",Gara:"bad",Sessione:""};
 function sesRelevant(r,s,rows){
   if(!r||!s)return false;const n=String(r.timingName||"").trim().toUpperCase();
@@ -1081,6 +1092,15 @@ function addKartTimingLap(r,n,sec,key){
 }
 /* quando un team cambia kart, il suo miglior giro con il kart lasciato finisce nei tempi visti di quel kart */
 function onTiming(){
+  const ra=currentRace();
+  if(ra&&ra.live&&ra.live.armed&&!ra.live.startedAt&&T&&T.stato!=="attesa"&&T.sessione&&T.sessione.inizio&&sesKind(T.sessione)==="Gara"){
+    const t0=new Date(T.sessione.inizio).getTime();
+    if(t0>=num(ra.live.armedAt)-10*60000&&sesRelevant(ra,T.sessione,T.classifica||[])){
+      const our=tOur(ra,T.classifica||[]),x=clone(S.races[ra.id]),L=x.live;
+      x.live={startedAt:t0,events:[{at:t0,driverId:L.driverId,kart:L.kart||(our&&our.kart!=null?String(our.kart):null),lapStart:0}]};
+      save("races",ra.id,x);toast(`Via ufficiale alle ${TIMES.format(new Date(t0))}: cronometro partito`);
+    }
+  }
   const r0=currentRace();if(r0&&T&&T.precedente&&T.precedente.classifica&&sesRelevant(r0,T.precedente,T.precedente.classifica))saveSession(r0,T.precedente,T.precedente.classifica);
   const ses=tSession(),r=currentRace();if(!ses||!ses.live||!r)return;
   const ls=liveState(r,Date.now());if(!ls||ls.L.finishedAt)return;
@@ -1097,7 +1117,7 @@ async function pollTiming(){
   finally{tBusy=false}
   renderTiming();
 }
-function startTiming(){if(!TIMING_URL||tTimer)return;pollTiming();tTimer=setInterval(()=>{if(!document.hidden&&route==="live")pollTiming()},2000)}
+function startTiming(){if(!TIMING_URL||tTimer)return;pollTiming();tTimer=setInterval(()=>{if(!document.hidden&&(route==="live"||races().some(x=>x.live&&x.live.armed&&!x.live.startedAt)))pollTiming()},2000)}
 function timingAlerts(r,our){
   const ls=liveState(r,Date.now());if(!ls||ls.L.finishedAt||!our)return"";
   const out=[];
