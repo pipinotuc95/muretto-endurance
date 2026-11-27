@@ -1,0 +1,8 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /teams/t-vxEz8gsoLzxnsuRhw2YI48C7/{col}/{doc} {
+      allow read, write: if col in ['drivers', 'races', 'expenses', 'karts'];
+    }
+  }
+}

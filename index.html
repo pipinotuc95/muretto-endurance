@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>window.FIREBASE_CONFIG={"apiKey": "AIzaSyBQ4bB_yzoGGr5XpLM0Jya1VJpcUn7pNgg", "authDomain": "muretto-endurance.firebaseapp.com", "projectId": "muretto-endurance", "storageBucket": "muretto-endurance.firebasestorage.app", "messagingSenderId": "413426766374", "appId": "1:413426766374:web:3f2467838c942668954ce7"};window.MURETTO_TEAM="t-vxEz8gsoLzxnsuRhw2YI48C7";</script>
+</head>
+<body>
+<title>Muretto Endurance</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: binario di navigazione scuro con icone (muretto box) + piano di lavoro; in gara un "tabellone" scuro con le cifre grandi; su telefono il binario diventa barra a schede. */
+:root{
+  --bg:#ECEEF2; --surface:#FFFFFF; --surface-2:#F4F5F8; --line:#DCE0E6; --line-2:#C9CED7; --fg:#10151D; --muted:#5B6575;
+  --rail:#121821; --rail-2:#1B2330; --rail-fg:#EEF1F6; --rail-muted:#8E99AB;
+  --board:#0F141C; --board-2:#19202B; --board-fg:#F5F7FA; --board-muted:#93A0B4; --signal:#FFC81F;
+  --accent:#1F49D6; --accent-soft:#E2E8FC; --on-accent:#FFFFFF;
+  --good:#18794A; --good-soft:#DCF1E4; --warn:#9A6400; --warn-soft:#FBEFD2; --bad:#BE2F25; --bad-soft:#FBE1DE;
+  --d0:#1F49D6; --d1:#D2552B; --d2:#14866A; --d3:#9038B0; --d4:#B88600; --d5:#1F86C8; --d6:#C23E72; --d7:#56671A;
+  --shadow:0 1px 2px rgba(16,21,29,.06),0 2px 8px rgba(16,21,29,.04);
+  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0A0E14; --surface:#131921; --surface-2:#19202A; --line:#252E3B; --line-2:#323D4D; --fg:#E9EDF3; --muted:#97A2B3;
+  --rail:#070A0F; --rail-2:#141A23; --rail-fg:#EEF1F6; --rail-muted:#7E8A9D;
+  --board:#05080C; --board-2:#111821; --board-fg:#F5F7FA; --board-muted:#8C99AD; --signal:#FFD23F;
+  --accent:#7D9BFF; --accent-soft:#1B2648; --on-accent:#08101F;
+  --good:#4CC488; --good-soft:#132B1E; --warn:#EBB43F; --warn-soft:#30260E; --bad:#FF776B; --bad-soft:#371816;
+  --d0:#7D9BFF; --d1:#FF8A5C; --d2:#3FC9A3; --d3:#C77DE8; --d4:#E8C14A; --d5:#5CB8F5; --d6:#F07AA8; --d7:#A9BE55;
+  --shadow:none; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0A0E14; --surface:#131921; --surface-2:#19202A; --line:#252E3B; --line-2:#323D4D; --fg:#E9EDF3; --muted:#97A2B3;
+  --rail:#070A0F; --rail-2:#141A23; --rail-fg:#EEF1F6; --rail-muted:#7E8A9D;
+  --board:#05080C; --board-2:#111821; --board-fg:#F5F7FA; --board-muted:#8C99AD; --signal:#FFD23F;
+  --accent:#7D9BFF; --accent-soft:#1B2648; --on-accent:#08101F;
+  --good:#4CC488; --good-soft:#132B1E; --warn:#EBB43F; --warn-soft:#30260E; --bad:#FF776B; --bad-soft:#371816;
+  --d0:#7D9BFF; --d1:#FF8A5C; --d2:#3FC9A3; --d3:#C77DE8; --d4:#E8C14A; --d5:#5CB8F5; --d6:#F07AA8; --d7:#A9BE55;
+  --shadow:none; color-scheme:dark}
+
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.app{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100%}
+
+/* binario */
+.rail{background:var(--rail);color:var(--rail-fg);padding-block:22px 18px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:14px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:12px;padding:0 6px}
+.brand .flag{width:34px;height:34px;border-radius:8px;flex:none;background:repeating-conic-gradient(var(--rail-fg) 0 25%,var(--rail-2) 0 50%) 0 0/11.33px 11.33px;box-shadow:0 0 0 2px var(--rail-2)}
+.brand div{display:flex;flex-direction:column}
+.brand b{font-family:var(--f-display);font-weight:700;font-size:25px;letter-spacing:.03em;text-transform:uppercase;line-height:1}
+.brand span{font-size:11.5px;color:var(--rail-muted);letter-spacing:.1em;text-transform:uppercase}
+nav.tabs{display:flex;flex-direction:column;gap:3px}
+nav.tabs a{color:var(--rail-muted);text-decoration:none;font-family:var(--f-display);font-size:18.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;padding:8px 10px;border-radius:8px;display:flex;align-items:center;gap:12px;white-space:nowrap;position:relative}
+nav.tabs a svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a:hover{color:var(--rail-fg);background:var(--rail-2)}
+nav.tabs a[aria-current="page"]{color:var(--rail-fg);background:var(--rail-2)}
+nav.tabs a[aria-current="page"] svg{stroke:var(--signal)}
+nav.tabs a .dot{width:8px;height:8px;border-radius:50%;background:#FF5A4E;display:none;margin-left:auto}
+nav.tabs a.is-live .dot{display:inline-block;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px}
+.theme-sw{display:flex;background:var(--rail-2);border-radius:8px;padding:3px;gap:2px}
+.theme-sw button{flex:1;font:inherit;font-size:12.5px;font-weight:600;color:var(--rail-muted);background:transparent;border:0;border-radius:6px;padding:6px 4px;cursor:pointer}
+.theme-sw button[aria-pressed="true"]{background:var(--rail);color:var(--rail-fg)}
+.sync{font-size:12px;color:var(--rail-muted);display:flex;align-items:center;gap:8px;padding:0 4px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--rail-muted);flex:none}
+.sync.ok i{background:#4CC488}.sync.local i{background:#EBB43F}.sync.err i{background:#FF776B}
+
+.rail-toggle{margin-left:auto;width:30px;height:30px;border-radius:8px;border:1px solid var(--rail-2);background:transparent;color:var(--rail-muted);display:grid;place-items:center;cursor:pointer;flex:none}
+.rail-toggle:hover{color:var(--rail-fg);background:var(--rail-2)}
+.rail-toggle svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.app{transition:grid-template-columns .2s}
+.app.rail-min{grid-template-columns:72px minmax(0,1fr)}
+.app.rail-min .brand{flex-direction:column;padding:0;gap:14px}
+.app.rail-min .brand div,.app.rail-min nav.tabs a .txt,.app.rail-min .theme-sw,.app.rail-min .sync span{display:none}
+.app.rail-min .rail-toggle{margin:0}
+.app.rail-min .rail-toggle svg{transform:rotate(180deg)}
+.app.rail-min nav.tabs a{justify-content:center;padding:10px 0}
+.app.rail-min nav.tabs a .dot{position:absolute;top:6px;right:10px;margin:0}
+.app.rail-min .sync{justify-content:center}
+/* piano di lavoro */
+main{padding-block:30px 72px;padding-left:max(16px,2.6vw);padding-right:max(16px,env(safe-area-inset-right,0px),2.6vw);min-width:0}
+.view{max-width:1200px;display:flex;flex-direction:column;gap:22px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.head h1{font-family:var(--f-display);font-weight:700;font-size:46px;line-height:.95;margin:0;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
+.head p{margin:6px 0 0;color:var(--muted);max-width:62ch}
+h2.sec{font-family:var(--f-display);font-weight:700;font-size:21px;text-transform:uppercase;letter-spacing:.04em;margin:0;color:var(--fg)}
+.hint{color:var(--muted);font-size:13.5px;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sp{flex:1}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;min-width:0;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+.panel.tight{padding:16px}
+.label{font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.big{font-family:var(--f-mono);font-weight:600;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.1}
+.huge{font-family:var(--f-mono);font-weight:600;font-size:clamp(40px,6.4vw,72px);font-variant-numeric:tabular-nums;line-height:1;letter-spacing:-.02em}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.stat{display:flex;flex-direction:column;gap:6px}
+
+/* tabellone gara */
+.board{background:var(--board);color:var(--board-fg);border-radius:16px;padding:22px 24px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:0;overflow:hidden}
+.bt{display:flex;flex-direction:column;gap:8px;padding:0 22px;border-left:1px solid var(--board-2);min-width:0}
+.bt:first-child{padding-left:0;border-left:0}
+.bt .label{color:var(--board-muted)}
+.bt .huge{color:var(--board-fg)}
+.bt .huge.over{color:#FF776B}
+.bt .sub{font-family:var(--f-mono);font-size:12.5px;color:var(--board-muted)}
+.bt .name{font-family:var(--f-display);font-weight:700;font-size:34px;line-height:1;text-transform:uppercase;overflow-wrap:anywhere}
+.pitdots{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.pitdots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--board-muted);display:block}
+.pitdots i.on{background:var(--signal);border-color:var(--signal)}
+.pitdots i.extra{border-style:dashed;border-color:#FF776B}
+.pitnum{font-family:var(--f-mono);font-weight:600;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+.pitnum small{font-size:.5em;color:var(--board-muted)}
+
+/* proiezione cambi */
+.proj{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:14px 18px;border-radius:var(--r);border:1px solid transparent}
+.proj .ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:22px}
+.proj b{display:block;font-size:16px}
+.proj span{font-size:14px}
+.proj.good{background:var(--good-soft);color:var(--good)}.proj.good .ic{background:var(--good);color:var(--surface)}
+.proj.warn{background:var(--warn-soft);color:var(--warn)}.proj.warn .ic{background:var(--warn);color:var(--surface)}
+.proj.bad{background:var(--bad-soft);color:var(--bad)}.proj.bad .ic{background:var(--bad);color:var(--surface)}
+.proj-facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-family:var(--f-mono);font-size:12.5px;opacity:.9}
+
+/* controlli */
+.btn{font:inherit;font-weight:600;font-size:14px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--fg);padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;text-decoration:none}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--bad);border-color:var(--bad);background:transparent}
+.btn.danger.armed{background:var(--bad);color:#fff}
+.btn.big-btn{font-family:var(--f-display);font-size:22px;text-transform:uppercase;letter-spacing:.04em;padding:12px 24px}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.icon{padding:4px 8px;min-width:30px;justify-content:center}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line-2);border-radius:8px;padding:9px 11px;width:100%;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+textarea{min-height:84px;resize:vertical}
+input.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+label.fld{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
+label.fld small{font-weight:400}
+
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;padding:3px 10px;border-radius:99px;background:var(--surface-2);color:var(--muted);white-space:nowrap;border:1px solid var(--line)}
+.pill.good{background:var(--good-soft);color:var(--good);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.acc{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:99px;border:1px solid var(--line-2);background:var(--surface);cursor:pointer;font:inherit;font-weight:600;color:var(--fg)}
+.chip[aria-pressed="true"]{border-color:var(--fg);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--fg)}
+.chip[aria-pressed="false"]{color:var(--muted);font-weight:500}
+.sw{width:11px;height:11px;border-radius:3px;flex:none;display:inline-block}
+
+/* tabelle */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surface-2)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.clickable{cursor:pointer}
+tr.clickable:hover td{background:var(--surface-2)}
+td input,td select{padding:6px 8px}
+td input.dur{width:78px}
+tr.st-done td{background:var(--good-soft)}
+tr.st-done td:first-child{box-shadow:inset 4px 0 var(--good)}
+tr.st-cur td{background:var(--accent-soft);font-weight:600}
+tr.st-cur td:first-child{box-shadow:inset 4px 0 var(--accent)}
+
+/* timeline stint */
+.timeline{display:flex;height:40px;border-radius:8px;overflow:hidden;background:var(--surface-2)}
+.timeline div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:600;overflow:hidden;white-space:nowrap;border-right:2px solid var(--surface);min-width:0;text-shadow:0 1px 1px rgba(0,0,0,.25)}
+.timeline div:last-child{border-right:0}
+.timeline div.tl-future{opacity:.38}
+.timeline div.tl-cur{box-shadow:inset 0 0 0 3px var(--fg);animation:blink 1.6s infinite}
+.timeline div.tl-done{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.2) 0 6px,transparent 6px 12px)}
+.axis{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:11px;color:var(--muted);margin-top:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.checks li{display:flex;gap:10px;align-items:baseline;font-size:14px}
+.checks li::before{content:"";width:9px;height:9px;border-radius:50%;flex:none;transform:translateY(-1px)}
+.checks li.ok::before{background:var(--good)}.checks li.warn::before{background:var(--warn)}.checks li.bad::before{background:var(--bad)}
+
+/* stint in pista */
+.bar{position:relative;height:22px;background:var(--surface-2);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.bar .fill{position:absolute;inset:0 auto 0 0;background:var(--accent);transition:width .6s linear}
+.bar .fill.warn{background:var(--warn)}.bar .fill.bad{background:var(--bad)}.bar .fill.good{background:var(--good)}
+.bar .mark{position:absolute;top:0;bottom:0;width:2px;background:var(--fg);opacity:.7}
+.stint-card{border-left:8px solid var(--accent)}
+.alert{padding:11px 14px;border-radius:8px;font-weight:600;font-size:14px}
+.alert.good{background:var(--good-soft);color:var(--good)}.alert.warn{background:var(--warn-soft);color:var(--warn)}.alert.bad{background:var(--bad-soft);color:var(--bad)}.alert.info{background:var(--accent-soft);color:var(--accent)}
+
+.race-card{display:flex;flex-direction:column;gap:12px}
+.race-card h3{font-family:var(--f-display);font-size:32px;font-weight:700;text-transform:uppercase;margin:0;line-height:1;text-wrap:balance}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;padding:14px;background:var(--surface-2);border-radius:10px}
+.kv div{display:flex;flex-direction:column;gap:3px}
+.kv b{font-family:var(--f-mono);font-weight:600;font-variant-numeric:tabular-nums;font-size:17px}
+
+.empty{border:1.5px dashed var(--line-2);border-radius:var(--r);padding:30px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;background:var(--surface)}
+.empty h3{margin:0;font-family:var(--f-display);font-size:26px;text-transform:uppercase}
+.empty p{margin:0;color:var(--muted);max-width:62ch}
+.banner{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:var(--r);background:var(--warn-soft);color:var(--warn);font-weight:500}
+.banner.live{background:var(--bad-soft);color:var(--bad)}
+
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.log li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center;font-size:14px}
+.log li:last-child{border-bottom:0}
+.lg-main{display:flex;gap:8px;align-items:center;min-width:0}
+.lg-main>span:last-child{min-width:0;overflow-wrap:anywhere}
+.lg-r{text-align:right;white-space:nowrap}
+
+.modal{position:fixed;inset:0;background:rgba(5,8,12,.6);display:flex;align-items:flex-start;justify-content:center;padding:max(24px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));z-index:50;overflow-y:auto}
+.sheet{background:var(--surface);border-radius:16px;border:1px solid var(--line);width:100%;max-width:660px;padding:24px;display:flex;flex-direction:column;gap:16px;margin-top:4vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.sheet h2{margin:0;font-family:var(--f-display);font-size:30px;text-transform:uppercase}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fgrid .full{grid-column:1/-1}
+.m-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:11px 16px;border-radius:10px;font-weight:500;z-index:60;max-width:min(420px,calc(100vw - 32px));box-shadow:0 8px 24px rgba(0,0,0,.25)}
+
+@media (max-width:980px){
+  .board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .bt:first-child{grid-column:1/-1;padding:0 0 16px;border-bottom:1px solid var(--board-2);margin-bottom:16px}
+  .bt:nth-child(2){padding-left:0;border-left:0}
+}
+@media (max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail{position:sticky;top:env(safe-area-inset-top,0px);height:auto;z-index:20;flex-direction:row;align-items:center;gap:12px;padding-block:10px;padding-right:max(14px,env(safe-area-inset-right,0px));flex-wrap:wrap}
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--rail)}
+  .brand .flag{width:26px;height:26px;background-size:8.66px 8.66px}
+  .brand b{font-size:21px}.brand span{display:none}
+  nav.tabs{flex-direction:row;overflow-x:auto;order:3;width:100%;gap:4px;scrollbar-width:none}
+  nav.tabs a{font-size:15.5px;padding:6px 10px;gap:7px}
+  nav.tabs a svg{width:17px;height:17px}
+  .rail-toggle{display:none}
+  .app.rail-min{grid-template-columns:minmax(0,1fr)}
+  .rail-foot{margin:0 0 0 auto;flex-direction:row-reverse;align-items:center}
+  .sync span{display:none}
+  .head h1{font-size:34px}
+  .fgrid{grid-template-columns:minmax(0,1fr)}
+  .board{padding:18px}
+  #kr-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+  #kr-form label:nth-child(4){grid-column:1/-1}
+}
+@media (max-width:480px){
+  .board{grid-template-columns:minmax(0,1fr)}
+  .bt{padding:14px 0 0!important;border-left:0!important;border-top:1px solid var(--board-2);margin-top:14px}
+  .bt:first-child{border-top:0;margin-top:0;padding-top:0!important}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><span class="flag" aria-hidden="true"></span><div><b>Muretto</b><span>Endurance kart</span></div><button type="button" class="rail-toggle" id="rail-toggle" aria-label="Chiudi menu" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+    <nav class="tabs" aria-label="Sezioni">
+      <a href="#panoramica" data-r="panoramica" title="Panoramica"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="txt">Panoramica</span></a>
+      <a href="#gare" data-r="gare" title="Gare"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="txt">Gare</span></a>
+      <a href="#piloti" data-r="piloti" title="Piloti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8v3h16v-3a8 8 0 0 0-8-8z"/><path d="M4 14v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M9 11h11"/></svg><span class="txt">Piloti</span></a>
+      <a href="#strategia" data-r="strategia" title="Strategia stint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6M13 7h8M3 17h10M17 17h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg><span class="txt">Strategia stint</span></a>
+      <a href="#live" data-r="live" title="Live gara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4M12 2v3"/></svg><span class="txt">Live gara</span><span class="dot"></span></a>
+      <a href="#costi" data-r="costi" title="Costi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10h9M4 14h9"/></svg><span class="txt">Costi</span></a>
+    </nav>
+    <div class="rail-foot">
+      <div class="theme-sw" role="group" aria-label="Tema">
+        <button type="button" data-theme-set="auto">Auto</button><button type="button" data-theme-set="light">Chiaro</button><button type="button" data-theme-set="dark">Scuro</button>
+      </div>
+      <div class="sync" id="sync"><i></i><span>Connessione…</span></div>
+    </div>
+  </aside>
+  <main><div class="view" id="view"></div></main>
+</div>
+<div class="modal" id="modal" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- utilità ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o||{}));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const num=(v,d=0)=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:d};
+const EUR=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"});
+const DATE=new Intl.DateTimeFormat("it-IT",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const TIME=new Intl.DateTimeFormat("it-IT",{hour:"2-digit",minute:"2-digit"});
+const TIMES=new Intl.DateTimeFormat("it-IT",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+function fmtMin(m){m=Math.round(m||0);const h=Math.floor(m/60),r=m%60;return h?`${h}h ${String(r).padStart(2,"0")}'`:`${r}'`}
+function fmtClock(ms,sign){const neg=ms<0;ms=Math.abs(ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (neg&&sign?"−":"")+`${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`}
+function fmtMS(ms){const s=Math.max(0,Math.floor(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`}
+function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,3200)}
+
+/* ---------- archivio dati ---------- */
+const COLS=["drivers","races","expenses","karts"];
+const S={drivers:{},races:{},expenses:{},karts:{}};
+let db=null, mode="connecting", loaded={}, loadTimer=null;
+const LS="muretto-endurance-v1";
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||"null");if(o)for(const c of COLS)S[c]=o[c]||{}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+const chains={};
+function writeErr(e){
+  const c=e&&e.code;
+  if(c==="invalid_argument")toast("Salvataggio rifiutato: il tuo accesso è in sola lettura.");
+  else if(c==="quota_exceeded")toast("Spazio dati esaurito: elimina vecchie spese o gare.");
+  else toast("Salvataggio non riuscito. Controlla la connessione e riprova.");
+}
+function save(col,id,data){
+  S[col]={...S[col],[id]:data};
+  if(mode==="db"){const k=col+"/"+id;chains[k]=(chains[k]||Promise.resolve()).then(()=>db.collection(col).doc(id).set(data)).catch(writeErr)}
+  else lsSave();
+  scheduleRender();
+}
+function removeDoc(col,id){
+  const n={...S[col]};delete n[id];S[col]=n;
+  if(mode==="db"){const k=col+"/"+id;chains[k]=(chains[k]||Promise.resolve()).then(()=>db.collection(col).doc(id).delete()).catch(writeErr)}
+  else lsSave();
+  scheduleRender();
+}
+function setSync(cls,text){const s=$("#sync");s.className="sync "+cls;s.lastElementChild.textContent=text}
+/* Versione GitHub: se la pagina ha una configurazione Firebase, i dati del team vanno su Firestore */
+function firebaseStore(){
+  try{if(!window.firebase.apps.length)window.firebase.initializeApp(window.FIREBASE_CONFIG)}catch(e){return null}
+  const team=window.firebase.firestore().collection("teams").doc(String(window.MURETTO_TEAM||"team"));
+  return{collection:c=>{const col=team.collection(c);return{
+    doc:id=>({set:d=>col.doc(id).set(d),delete:()=>col.doc(id).delete()}),
+    onSnapshot:(next,err)=>col.onSnapshot(snap=>next({docs:snap.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:{fromCache:snap.metadata.fromCache}}),err)}}};
+}
+async function initStore(){
+  let c=null;
+  if(window.FIREBASE_CONFIG&&window.firebase)c=firebaseStore();
+  else try{if(window.claude&&typeof window.claude.use==="function")c=await window.claude.use("db")}catch(e){c=null}
+  if(!c){mode="local";lsLoad();setSync("local","Salvato solo su questo dispositivo");render();return}
+  db=c;mode="db";setSync("","Caricamento dati…");
+  loadTimer=setTimeout(()=>setSync("err","Dati non raggiungibili: potrebbero non essere aggiornati"),10000);
+  for(const col of COLS){
+    db.collection(col).onSnapshot(snap=>{
+      const o={};for(const d of snap.docs)o[d.id]=d.data();S[col]=o;
+      if(!snap.metadata.fromCache){loaded[col]=true;if(COLS.every(k=>loaded[k])){clearTimeout(loadTimer);setSync("ok","Sincronizzato con il team")}}
+      scheduleRender();
+    },err=>{clearTimeout(loadTimer);setSync("err","Sincronizzazione interrotta: ricarica la pagina")});
+  }
+}
+
+/* ---------- selettori dati ---------- */
+const COLORS=8;
+const drivers=()=>Object.entries(S.drivers).map(([id,d])=>({id,...d})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+const races=()=>Object.entries(S.races).map(([id,r])=>({id,...r})).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))||(a.startTime||"").localeCompare(b.startTime||""));
+const expenses=()=>Object.entries(S.expenses).map(([id,e])=>({id,...e})).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+const drv=id=>S.drivers[id]?{id,...S.drivers[id]}:null;
+const dName=id=>id==="cassa"?"Cassa team":(drv(id)?drv(id).name:"Pilota rimosso");
+const dColor=id=>`var(--d${(drv(id)?.colorIdx??0)%COLORS})`;
+const raceStart=r=>r.date?new Date(`${r.date}T${r.startTime||"00:00"}`):null;
+function raceStatus(r){
+  if(r.live?.finishedAt)return{k:"done",t:"Conclusa",c:""};
+  if(r.live?.startedAt)return{k:"live",t:"In corso",c:"bad"};
+  const s=raceStart(r);
+  if(s&&s.getTime()+(r.durationMin||0)*60000<Date.now())return{k:"past",t:"Passata",c:""};
+  return{k:"next",t:"In programma",c:"acc"};
+}
+const crew=r=>(r.driverIds||[]).filter(id=>S.drivers[id]);
+/* kart del circuito: la valutazione resta legata al circuito, non alla gara */
+const slug=s=>(String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60))||"pista";
+const kartId=(track,n)=>"k-"+slug(track)+"-"+slug(n);
+const kartInfo=(r,n)=>n?S.karts[kartId(r.track,n)]:null;
+const RATE={buono:["good","Buono"],medio:["warn","Medio"],scarso:["bad","Scarso"]};
+function kartPill(r,n){if(!n)return"";const k=kartInfo(r,n),rt=k&&RATE[k.rating];return `<span class="pill ${rt?rt[0]:""}">Kart #${esc(n)}${rt?" · "+rt[1]:""}</span>`}
+function rateKart(r,n,rating,note){
+  n=String(n||"").trim();if(!n)return;const id=kartId(r.track,n),k=clone(S.karts[id]);
+  save("karts",id,{...k,track:r.track||"",number:n,rating:rating!=null?rating:(k.rating||""),notes:note!=null?note:(k.notes||""),updatedAt:Date.now()});
+}
+function addKartLap(r,n,lap){
+  n=String(n||"").trim();lap=String(lap||"").trim();if(!n||!lap)return false;
+  if(!lapSec(lap)){toast("Tempo non valido: scrivi ad esempio 1:02.345 o 62.3");return false}
+  const id=kartId(r.track,n),k=clone(S.karts[id]);
+  const seen=(k.seen||[]).concat([{lap,at:Date.now()}]).slice(-30);
+  save("karts",id,{...k,track:r.track||"",number:n,rating:k.rating||"",notes:k.notes||"",seen,updatedAt:Date.now()});
+  return true;
+}
+function lapSec(t){if(!t)return 0;const m=String(t).trim().replace(",",".").match(/^(?:(\d{1,2}):)?(\d{1,2}(?:\.\d{1,3})?)$/);return m?(num(m[1])*60+num(m[2])):0}
+function kartStats(r){
+  const st={};
+  for(const x of races()){if(slug(x.track)!==slug(r.track))continue;const ls=liveState(x,Date.now());if(!ls)continue;
+    for(const s of ls.stints){if(!s.kart)continue;const o=st[s.kart]||(st[s.kart]={uses:0,best:0,bestTxt:""});o.uses++;const sec=lapSec(s.lap);if(sec&&(!o.best||sec<o.best)){o.best=sec;o.bestTxt=s.lap}}}
+  return st;
+}
+function ballast(weight,min){if(!min||!weight)return 0;const d=min-weight;return d>0?Math.ceil(d*2)/2:0}
+
+let curRaceId=null;try{curRaceId=localStorage.getItem("muretto-cur")}catch(e){}
+function setCur(id){curRaceId=id;try{localStorage.setItem("muretto-cur",id)}catch(e){}}
+function currentRace(){
+  if(curRaceId&&S.races[curRaceId])return{id:curRaceId,...S.races[curRaceId]};
+  const rs=races();
+  return rs.find(r=>raceStatus(r).k==="live")||rs.find(r=>raceStatus(r).k==="next")||rs[rs.length-1]||null;
+}
+function raceSelect(r,idAttr){
+  return `<select id="${idAttr}" aria-label="Gara">${races().map(x=>`<option value="${esc(x.id)}"${x.id===r.id?" selected":""}>${esc(x.name)}${x.date?" · "+esc(DATE.format(new Date(x.date+"T12:00"))):""}</option>`).join("")}</select>`;
+}
+
+/* ---------- strategia ---------- */
+function genPlan(r){
+  const D=num(r.durationMin),ids=crew(r);if(!ids.length||!D)return[];
+  let n=Math.max(1,num(r.pitStops)+1);const mx=num(r.maxStintMin)||Infinity;
+  while(D/n>mx&&n<200)n++;
+  const base=Math.floor(D/n),rem=D-base*n,plan=[];
+  for(let i=0;i<n;i++)plan.push({driverId:ids[i%ids.length],durationMin:base+(i<rem?1:0)});
+  return plan;
+}
+function planTotals(r){
+  const t={};for(const id of crew(r))t[id]={min:0,n:0};
+  for(const s of r.plan||[]){if(!t[s.driverId])t[s.driverId]={min:0,n:0};t[s.driverId].min+=num(s.durationMin);t[s.driverId].n++}
+  return t;
+}
+function checkPlan(r){
+  const out=[],plan=r.plan||[],D=num(r.durationMin);
+  if(!plan.length){out.push({l:"warn",t:"Nessuno stint pianificato. Seleziona l'equipaggio e genera il piano."});return out}
+  const sum=plan.reduce((a,s)=>a+num(s.durationMin),0);
+  if(Math.abs(sum-D)>0)out.push({l:"bad",t:`Gli stint sommano ${fmtMin(sum)}, la gara dura ${fmtMin(D)} (${sum>D?"+":"−"}${fmtMin(Math.abs(sum-D))}).`});
+  else out.push({l:"ok",t:`Durata totale coperta: ${fmtMin(sum)}.`});
+  const pits=plan.length-1,req=num(r.pitStops);
+  out.push(pits>=req?{l:"ok",t:`${pits} cambi pilota pianificati (obbligatori: ${req}).`}:{l:"bad",t:`Solo ${pits} cambi pianificati, il regolamento ne chiede ${req}.`});
+  const mn=num(r.minStintMin),mx=num(r.maxStintMin);
+  plan.forEach((s,i)=>{
+    if(mn&&num(s.durationMin)<mn)out.push({l:"bad",t:`Stint ${i+1}: ${fmtMin(s.durationMin)} è sotto il minimo di ${fmtMin(mn)}.`});
+    if(mx&&num(s.durationMin)>mx)out.push({l:"bad",t:`Stint ${i+1}: ${fmtMin(s.durationMin)} supera il massimo di ${fmtMin(mx)}.`});
+    if(!S.drivers[s.driverId])out.push({l:"bad",t:`Stint ${i+1}: nessun pilota assegnato.`});
+    if(i>0&&plan[i-1].driverId===s.driverId)out.push({l:"warn",t:`Stint ${i}–${i+1}: doppio stint di ${dName(s.driverId)}. Verifica che il regolamento lo consenta.`});
+  });
+  const t=planTotals(r),dmn=num(r.minDriverMin),dmx=num(r.maxDriverMin);
+  for(const [id,v] of Object.entries(t)){
+    if(!S.drivers[id])continue;
+    if(dmn&&v.min<dmn)out.push({l:"bad",t:`${dName(id)} guida ${fmtMin(v.min)}, sotto il minimo per pilota (${fmtMin(dmn)}).`});
+    if(dmx&&v.min>dmx)out.push({l:"bad",t:`${dName(id)} guida ${fmtMin(v.min)}, oltre il massimo per pilota (${fmtMin(dmx)}).`});
+  }
+  const mw=num(r.minWeightKg);
+  if(mw)for(const id of crew(r)){const b=ballast(num(drv(id).weight),mw);if(b)out.push({l:"warn",t:`${dName(id)}: zavorra ${b.toLocaleString("it-IT")} kg (peso ${num(drv(id).weight)} kg, minimo ${mw} kg).`})}
+  return out;
+}
+
+/* ---------- live ---------- */
+function liveState(r,now){
+  const L=r.live;if(!L||!L.startedAt)return null;
+  const ev=L.events||[],t=L.finishedAt||now,raceEnd=L.startedAt+num(r.durationMin)*60000;
+  const stints=ev.map((e,i)=>({driverId:e.driverId,kart:e.kart||null,start:e.at,end:i<ev.length-1?ev[i+1].at:(L.finishedAt||null),lap:i<ev.length-1?ev[i+1].prevBestLap:L.finalBestLap}));
+  const tot={};for(const id of crew(r))tot[id]=0;
+  for(const s of stints)tot[s.driverId]=(tot[s.driverId]||0)+((s.end||t)-s.start);
+  const cur=stints[stints.length-1];
+  let planEnd=null;if(r.plan&&r.plan.length){let acc=0;for(let i=0;i<Math.min(stints.length,r.plan.length);i++)acc+=num(r.plan[i].durationMin);planEnd=L.startedAt+acc*60000}
+  return{L,ev,stints,cur,tot,now:t,raceEnd,elapsed:t-L.startedAt,remaining:raceEnd-t,pits:Math.max(0,ev.length-1),stintMs:cur?t-cur.start:0,planEnd,next:r.plan&&r.plan[stints.length]?r.plan[stints.length].driverId:null};
+}
+
+/* ---------- render ---------- */
+let route="panoramica",pending=false;
+function scheduleRender(){
+  const a=document.activeElement;
+  if(a&&$("#view").contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.dataset.keep!=null){pending=true;return}
+  render();
+}
+document.addEventListener("focusout",()=>{if(pending){pending=false;setTimeout(render,200)}});
+function setRoute(){
+  const h=(location.hash||"").slice(1);
+  route=["panoramica","gare","piloti","strategia","live","costi"].includes(h)?h:"panoramica";
+  render();
+}
+window.addEventListener("hashchange",setRoute);
+
+function render(){
+  document.querySelectorAll("nav.tabs a").forEach(a=>{a.toggleAttribute("aria-current",a.dataset.r===route);if(a.dataset.r===route)a.setAttribute("aria-current","page");a.classList.toggle("is-live",a.dataset.r==="live"&&races().some(r=>raceStatus(r).k==="live"))});
+  const v=$("#view");
+  if(mode==="connecting"){v.innerHTML=`<div class="head"><div><h1>Muretto</h1><p>Caricamento dei dati del team…</p></div></div>`;return}
+  const fn={panoramica:vPanoramica,gare:vGare,piloti:vPiloti,strategia:vStrategia,live:vLive,costi:vCosti}[route];
+  v.innerHTML=fn();
+  bind[route]&&bind[route]();
+  tick();
+}
+
+function exampleBanner(){
+  const has=[...drivers(),...races(),...expenses()].some(x=>x.example);
+  if(!has)return"";
+  return `<div class="banner"><span>Stai vedendo dati di esempio. Sostituiscili con il tuo team quando vuoi.</span><button class="btn sm" id="clear-ex">Rimuovi dati di esempio</button></div>`;
+}
+function emptyStart(){
+  return `<div class="empty"><h3>Prepara la stagione</h3><p>Inserisci i piloti con il loro peso, poi crea la prima gara con il regolamento: durata, cambi obbligatori, stint minimo e massimo, tempo minimo per pilota e peso minimo. Da lì generi la strategia e segui la gara in diretta dal muretto.</p><div class="row"><button class="btn primary" data-act="new-driver">Aggiungi pilota</button><button class="btn" data-act="new-race">Crea gara</button>${aiBtn()}<button class="btn" id="load-ex">Carica dati di esempio</button></div></div>`;
+}
+
+/* Panoramica */
+function vPanoramica(){
+  const rs=races(),ds=drivers(),es=expenses();
+  if(!rs.length&&!ds.length)return `<div class="head"><div><h1>Panoramica</h1><p>Il tuo muretto box per le gare endurance.</p></div></div>${emptyStart()}`;
+  const live=rs.find(r=>raceStatus(r).k==="live");
+  const next=rs.find(r=>raceStatus(r).k==="next");
+  const season=es.reduce((a,e)=>a+num(e.amount),0);
+  const card=r=>{const st=raceStatus(r),ck=checkPlan(r),bad=ck.filter(c=>c.l==="bad").length;return `
+    <div class="panel race-card">
+      <div class="row"><span class="pill ${st.c}">${st.t}</span>${r.kart?`<span class="pill">Kart #${esc(r.kart)}</span>`:""}<span class="sp"></span>${bad?`<span class="pill bad">${bad} problemi nel piano</span>`:(r.plan&&r.plan.length?`<span class="pill good">Piano valido</span>`:`<span class="pill warn">Piano da fare</span>`)}</div>
+      <h3>${esc(r.name)}</h3>
+      <div class="muted">${esc(r.track||"Circuito da definire")} · ${r.date?esc(DATE.format(new Date(r.date+"T12:00"))):"data da definire"}${r.startTime?" · via alle "+esc(r.startTime):""}</div>
+      <div class="kv">
+        <div><span class="label">Partenza tra</span><b id="tick-countdown" data-start="${raceStart(r)?raceStart(r).getTime():""}">—</b></div>
+        <div><span class="label">Durata</span><b>${fmtMin(r.durationMin)}</b></div>
+        <div><span class="label">Cambi obbl.</span><b>${num(r.pitStops)}</b></div>
+        <div><span class="label">Equipaggio</span><b>${crew(r).length}</b></div>
+      </div>
+      <div class="row">${crew(r).map(id=>`<span class="chip" style="cursor:default"><span class="sw" style="background:${dColor(id)}"></span>${esc(dName(id))}</span>`).join("")||`<span class="muted small">Equipaggio non ancora scelto</span>`}</div>
+      <div class="row"><a class="btn primary" href="#strategia" data-cur="${esc(r.id)}">Apri strategia</a><a class="btn" href="#live" data-cur="${esc(r.id)}">Vai al live</a></div>
+    </div>`};
+  return `<div class="head"><div><h1>Panoramica</h1><p>Stagione endurance: gare, equipaggi e conti in un colpo d'occhio.</p></div></div>
+  ${exampleBanner()}
+  ${live?`<div class="banner live"><span><b>${esc(live.name)}</b> è in corso.</span><a class="btn sm" href="#live" data-cur="${esc(live.id)}">Apri il live</a></div>`:""}
+  <div class="grid g4">
+    <div class="panel tight stat"><span class="label">Piloti</span><span class="big">${ds.length}</span></div>
+    <div class="panel tight stat"><span class="label">Gare in calendario</span><span class="big">${rs.filter(r=>raceStatus(r).k==="next").length}<span class="muted small"> / ${rs.length}</span></span></div>
+    <div class="panel tight stat"><span class="label">Ore di gara in stagione</span><span class="big">${(rs.reduce((a,r)=>a+num(r.durationMin),0)/60).toLocaleString("it-IT",{maximumFractionDigits:1})} h</span></div>
+    <div class="panel tight stat"><span class="label">Spese registrate</span><span class="big">${EUR.format(season)}</span></div>
+  </div>
+  <div class="grid g2">
+    ${next?`<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><h2 class="sec">Prossima gara</h2>${card(next)}</div>`:`<div class="empty"><h3>Nessuna gara in programma</h3><p>Crea la prossima gara per preparare strategia e zavorre.</p><button class="btn primary" data-act="new-race">Crea gara</button></div>`}
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><h2 class="sec">Calendario</h2>
+      <div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Gara</th><th class="r">Durata</th><th>Stato</th></tr></thead><tbody>
+      ${rs.map(r=>{const st=raceStatus(r);return `<tr class="clickable" data-open-race="${esc(r.id)}"><td class="num">${r.date?esc(new Date(r.date+"T12:00").toLocaleDateString("it-IT")):"—"}</td><td>${esc(r.name)}<div class="muted small">${esc(r.track||"")}</div></td><td class="num r">${fmtMin(r.durationMin)}</td><td><span class="pill ${st.c}">${st.t}</span></td></tr>`}).join("")||`<tr><td colspan="4" class="muted">Nessuna gara.</td></tr>`}
+      </tbody></table></div>
+    </div>
+  </div>`;
+}
+
+/* Piloti */
+function vPiloti(){
+  const ds=drivers(),r=currentRace(),mw=r?num(r.minWeightKg):0;
+  return `<div class="head"><div><h1>Piloti</h1><p>Anagrafica, peso in tuta e zavorra rispetto al peso minimo${r&&mw?` di <b>${esc(r.name)}</b> (${mw} kg)`:""}.</p></div><button class="btn primary" data-act="new-driver">Aggiungi pilota</button></div>
+  ${exampleBanner()}
+  ${ds.length?`<div class="tbl-wrap"><table><thead><tr><th>Pilota</th><th>Ruolo</th><th class="r">Peso (kg)</th><th class="r">Zavorra</th><th>Telefono</th><th>Note</th></tr></thead><tbody>
+  ${ds.map(d=>{const b=ballast(num(d.weight),mw);return `<tr class="clickable" data-edit-driver="${esc(d.id)}"><td><span class="row" style="gap:8px;flex-wrap:nowrap"><span class="sw" style="background:${dColor(d.id)}"></span><b>${esc(d.name)}</b></span></td><td>${esc(d.role||"Pilota")}</td><td class="num r">${d.weight?num(d.weight).toLocaleString("it-IT"):"—"}</td><td class="num r">${mw&&d.weight?(b?`<span class="pill warn">${b.toLocaleString("it-IT")} kg</span>`:`<span class="pill good">nessuna</span>`):"—"}</td><td class="num">${esc(d.phone||"")}</td><td class="muted small">${esc(d.notes||"")}</td></tr>`}).join("")}
+  </tbody></table></div><p class="muted small">La zavorra è arrotondata per eccesso al mezzo chilo. Peso inteso pilota con tuta, casco e protezioni, come in verifica.</p>`:emptyStart()}`;
+}
+
+/* Gare */
+function vGare(){
+  const rs=races();
+  return `<div class="head"><div><h1>Gare</h1><p>Calendario e regolamento di ogni gara: i parametri guidano strategia e controlli live.</p></div><div class="row">${aiBtn()}<button class="btn primary" data-act="new-race">Crea gara</button></div></div>
+  ${exampleBanner()}
+  ${rs.length?`<div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Gara</th><th class="r">Durata</th><th class="r">Cambi</th><th class="r">Stint min–max</th><th class="r">Guida pilota</th><th class="r">Peso min</th><th>Stato</th></tr></thead><tbody>
+  ${rs.map(r=>{const st=raceStatus(r);return `<tr class="clickable" data-edit-race="${esc(r.id)}"><td class="num">${r.date?esc(new Date(r.date+"T12:00").toLocaleDateString("it-IT")):"—"}${r.startTime?`<div class="muted small">${esc(r.startTime)}</div>`:""}</td><td><b>${esc(r.name)}</b><div class="muted small">${esc(r.track||"")}${r.kart?" · kart #"+esc(r.kart):""}</div></td><td class="num r">${fmtMin(r.durationMin)}</td><td class="num r">${num(r.pitStops)}${r.pitMinSec?`<div class="muted small">sosta ≥ ${num(r.pitMinSec)}"</div>`:""}</td><td class="num r">${r.minStintMin?fmtMin(r.minStintMin):"—"} – ${r.maxStintMin?fmtMin(r.maxStintMin):"—"}</td><td class="num r">${r.minDriverMin?fmtMin(r.minDriverMin):"—"} – ${r.maxDriverMin?fmtMin(r.maxDriverMin):"—"}</td><td class="num r">${r.minWeightKg?num(r.minWeightKg)+" kg":"—"}</td><td><span class="pill ${st.c}">${st.t}</span></td></tr>`}).join("")}
+  </tbody></table></div><p class="muted small">Tocca una gara per modificarne il regolamento o eliminarla.</p>`:emptyStart()}`;
+}
+
+/* Strategia */
+function vStrategia(){
+  const r=currentRace();
+  if(!r)return `<div class="head"><div><h1>Strategia stint</h1></div></div>${emptyStart()}`;
+  const ds=drivers(),plan=r.plan||[],D=num(r.durationMin)||1,st0=raceStart(r);
+  const tot=planTotals(r),ck=checkPlan(r),ls=liveState(r,Date.now()),fin=!!(ls&&ls.L.finishedAt);
+  const stState=i=>{if(!ls||i>=ls.stints.length)return null;const s=ls.stints[i];return{s,done:fin||i<ls.stints.length-1,cur:!fin&&i===ls.stints.length-1}};
+  let acc=0;
+  const rows=plan.map((s,i)=>{const a=acc;const ss=stState(i);
+    const stCell=!ss?(ls?`<span class="muted small">da fare</span>`:""):ss.cur?`<span class="pill acc">In pista · <span class="mono" data-cur-el>${fmtMS(ls.stintMs)}</span></span>${ss.s.driverId!==s.driverId?`<div class="small">${esc(dName(ss.s.driverId))}</div>`:""}${ss.s.kart?`<div class="small mono">kart #${esc(ss.s.kart)}</div>`:""}`:`<span class="pill good">✓ Fatto · <span class="mono">${fmtMS((ss.s.end||ls.now)-ss.s.start)}</span></span>${ss.s.driverId!==s.driverId?`<div class="small">guidato da ${esc(dName(ss.s.driverId))}</div>`:""}<div class="small mono muted">${ss.s.kart?"kart #"+esc(ss.s.kart):""}${ss.s.lap?" · "+esc(ss.s.lap):""}</div>`;acc+=num(s.durationMin);const t0=st0?TIME.format(new Date(st0.getTime()+a*60000)):fmtClock(a*60000).slice(0,-3),t1=st0?TIME.format(new Date(st0.getTime()+acc*60000)):fmtClock(acc*60000).slice(0,-3);
+    const mn=num(r.minStintMin),mx=num(r.maxStintMin),bad=(mn&&num(s.durationMin)<mn)||(mx&&num(s.durationMin)>mx);
+    return `<tr class="${ss?(ss.cur?"st-cur":"st-done"):""}"><td class="num">${i+1}</td><td><select id="st-drv-${i}" data-keep data-st-drv="${i}" aria-label="Pilota stint ${i+1}"><option value="">—</option>${ds.map(d=>`<option value="${esc(d.id)}"${d.id===s.driverId?" selected":""}>${esc(d.name)}</option>`).join("")}</select></td>
+    <td class="r"><input id="st-dur-${i}" data-keep class="num dur" type="number" min="1" step="1" value="${num(s.durationMin)}" data-st-dur="${i}" aria-label="Durata stint ${i+1} in minuti" style="${bad?"border-color:var(--bad)":""}"></td>
+    <td class="num">${t0}</td><td class="num">${t1}</td><td>${stCell}</td>
+    <td class="r" style="white-space:nowrap"><button class="btn icon sm" data-st-up="${i}" aria-label="Sposta su"${i===0?" disabled":""}>↑</button> <button class="btn icon sm" data-st-down="${i}" aria-label="Sposta giù"${i===plan.length-1?" disabled":""}>↓</button> <button class="btn icon sm" data-st-del="${i}" aria-label="Elimina stint">✕</button></td></tr>`}).join("");
+  const sum=plan.reduce((a,s)=>a+num(s.durationMin),0),scale=Math.max(sum,D);
+  return `<div class="head"><div><h1>Strategia stint</h1><p>Equipaggio, sequenza dei piloti e verifica del regolamento.</p></div><div style="min-width:260px">${raceSelect(r,"race-sel")}</div></div>
+  <div class="row">
+    <span class="pill">Durata ${fmtMin(r.durationMin)}</span><span class="pill">Cambi obbl. ${num(r.pitStops)}</span>
+    <span class="pill">Stint ${r.minStintMin?fmtMin(r.minStintMin):"—"}–${r.maxStintMin?fmtMin(r.maxStintMin):"—"}</span>
+    <span class="pill">Guida pilota ${r.minDriverMin?fmtMin(r.minDriverMin):"—"}–${r.maxDriverMin?fmtMin(r.maxDriverMin):"—"}</span>
+    ${r.minWeightKg?`<span class="pill">Peso min ${num(r.minWeightKg)} kg</span>`:""}
+    <button class="btn sm" data-edit-race="${esc(r.id)}">Modifica regolamento</button>
+  </div>
+  <div class="panel">
+    <h2 class="sec">Equipaggio</h2>
+    ${ds.length?`<div class="row">${ds.map(d=>`<button class="chip" data-crew="${esc(d.id)}" aria-pressed="${crew(r).includes(d.id)}"><span class="sw" style="background:${dColor(d.id)}"></span>${esc(d.name)}${d.weight?` <span class="muted small mono">${num(d.weight)} kg</span>`:""}</button>`).join("")}</div>`:`<p class="muted">Aggiungi prima i piloti nella sezione Piloti.</p>`}
+    <div class="row"><button class="btn primary" id="gen-plan"${crew(r).length?"":" disabled"}>${plan.length?"Rigenera piano automatico":"Genera piano automatico"}</button><span class="muted small">Divide la gara in stint uguali rispettando cambi obbligatori e stint massimo, alternando l'equipaggio.</span></div>
+  </div>
+  ${plan.length?`<div class="panel">
+    <div class="row"><h2 class="sec">Sequenza</h2><span class="sp"></span><span class="muted small mono">${plan.length} stint · ${plan.length-1} cambi · ${fmtMin(sum)}</span></div>
+    <div><div class="timeline">${plan.map((s,i)=>`<div class="${ls?(stState(i)?(stState(i).cur?"tl-cur":"tl-done"):"tl-future"):""}" style="flex:${num(s.durationMin)/scale};background-color:${dColor(s.driverId)}" title="Stint ${i+1}: ${esc(dName(s.driverId))} ${fmtMin(s.durationMin)}">${num(s.durationMin)/scale>.06?esc((dName(s.driverId)||"").split(" ")[0]):""}</div>`).join("")}${sum<D?`<div style="flex:${(D-sum)/scale};background:transparent;color:var(--muted)">scoperto</div>`:""}</div>
+    <div class="axis"><span>${st0?TIME.format(st0):"0:00"}</span><span>${st0?TIME.format(new Date(st0.getTime()+D*30000)):fmtMin(D/2)}</span><span>${st0?TIME.format(new Date(st0.getTime()+D*60000)):fmtMin(D)}</span></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Pilota</th><th class="r">Min</th><th>Inizio</th><th>Fine</th><th>Stato</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="row"><button class="btn sm" id="add-stint">Aggiungi stint</button><button class="btn sm" id="fit-plan">Adatta l'ultimo stint alla durata</button></div>
+  </div>`:""}
+  <div class="grid g2">
+    <div class="panel"><h2 class="sec">Tempo di guida per pilota</h2>
+      ${Object.keys(tot).length?`<div class="tbl-wrap"><table><thead><tr><th>Pilota</th><th class="r">Stint</th><th class="r">Guida</th><th class="r">Zavorra</th></tr></thead><tbody>${Object.entries(tot).filter(([id])=>S.drivers[id]).map(([id,v])=>{const dmn=num(r.minDriverMin),dmx=num(r.maxDriverMin),ok=(!dmn||v.min>=dmn)&&(!dmx||v.min<=dmx),b=ballast(num(drv(id).weight),num(r.minWeightKg));return `<tr><td><span class="row" style="gap:8px;flex-wrap:nowrap"><span class="sw" style="background:${dColor(id)}"></span>${esc(dName(id))}</span></td><td class="num r">${v.n}</td><td class="num r"><span class="pill ${ok?"good":"bad"}">${fmtMin(v.min)}</span></td><td class="num r">${b?b.toLocaleString("it-IT")+" kg":"—"}</td></tr>`}).join("")}</tbody></table></div>`:`<p class="muted">Scegli l'equipaggio per vedere i tempi.</p>`}
+    </div>
+    <div class="panel"><h2 class="sec">Verifiche regolamento</h2><ul class="checks">${ck.map(c=>`<li class="${c.l}">${esc(c.t)}</li>`).join("")}</ul></div>
+  </div>
+  <div class="panel"><h2 class="sec">Note di gara</h2><textarea id="race-notes" data-keep placeholder="Gomme, pressioni, assetto, consumi, accordi con l'organizzazione…">${esc(r.notes||"")}</textarea></div>`;
+}
+
+/* Live */
+function vLive(){
+  const r=currentRace();
+  if(!r)return `<div class="head"><div><h1>Live gara</h1></div></div>${emptyStart()}`;
+  const ls=liveState(r,Date.now()),cr=crew(r),ds=cr.length?cr.map(drv):drivers();
+  const head=`<div class="head"><div><h1>Live gara</h1><p>${esc(r.name)}${r.kart?" · kart #"+esc(r.kart):""}</p></div><div style="min-width:260px">${raceSelect(r,"race-sel")}</div></div>`;
+  if(!ls){
+    const first=r.plan&&r.plan[0]?r.plan[0].driverId:(ds[0]&&ds[0].id);
+    return head+`<div class="panel"><h2 class="sec">Pronti alla partenza</h2>
+      <p class="muted" style="margin:0">Avvia il cronometro al via ufficiale. Il tempo è condiviso: chiunque apra il muretto vede lo stesso orologio.</p>
+      <div class="grid g3"><label class="fld">Pilota in partenza<select id="start-drv" data-keep>${ds.map(d=>`<option value="${esc(d.id)}"${d.id===first?" selected":""}>${esc(d.name)}</option>`).join("")}</select></label>
+      <label class="fld">Kart in partenza <small>numero</small><input id="start-kart" data-keep class="num" type="text" inputmode="numeric" value="${esc(r.kart||"")}"></label>
+      <label class="fld">Partenza effettiva <small>lascia vuoto per adesso</small><input id="start-at" data-keep type="time" step="1"></label></div>
+      <div class="row"><button class="btn primary big-btn" id="start-race"${ds.length?"":" disabled"}>Avvia gara</button></div>
+      ${ds.length?"":`<p class="muted">Aggiungi i piloti e scegli l'equipaggio in Strategia.</p>`}
+    </div>${kartPanel(r)}`;
+  }
+  const fin=!!ls.L.finishedAt,nextId=ls.next&&ls.next!==ls.cur.driverId?ls.next:(ds.find(d=>d.id!==ls.cur.driverId)||ds[0]||{}).id;
+  return head+`
+  <div class="board" id="tick-clock" aria-live="off"></div>
+  <div id="tick-proj"></div>
+  <div class="grid g2">
+    <div class="panel stint-card" id="tick-stint" style="border-left-color:${dColor(ls.cur.driverId)}"></div>
+    <div class="panel">
+      ${fin?`<h2 class="sec">Gara conclusa</h2><p class="hint">Bandiera a scacchi alle ${esc(TIMES.format(new Date(ls.L.finishedAt)))}. Il registro resta disponibile qui sotto.</p><div class="row"><button class="btn danger" id="reset-live">Azzera il live</button></div>`:`
+      <div><h2 class="sec">Cambio pilota</h2><p class="hint">Compila quando il kart entra ai box, poi premi Registra cambio.</p></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        <label class="fld">Entra in pista<select id="pit-drv" data-keep>${ds.map(d=>`<option value="${esc(d.id)}"${d.id===nextId?" selected":""}>${esc(d.name)}${d.id===ls.next?" (da piano)":""}</option>`).join("")}</select></label>
+        <label class="fld">Kart preso <small>numero</small><input id="pit-kart" data-keep class="num" type="text" inputmode="numeric" placeholder="es. 11"><span id="pit-kart-info" class="small"></span></label>
+        <label class="fld">Best lap stint uscente <small>es. 1:02.345</small><input id="pit-lap" data-keep class="num" type="text" inputmode="decimal" placeholder="m:ss.mmm"></label>
+        <label class="fld">Com'era il kart lasciato${ls.cur.kart?` <small class="mono">#${esc(ls.cur.kart)}</small>`:""}<select id="pit-rate" data-keep${ls.cur.kart?"":" disabled"}><option value="">Non valutare</option><option value="buono">Buono</option><option value="medio">Medio</option><option value="scarso">Scarso</option></select></label>
+      </div>
+      <div class="row"><button class="btn primary big-btn" id="do-pit">Registra cambio</button><button class="btn" id="undo-pit"${ls.ev.length>1?"":" disabled"}>Annulla ultimo cambio</button></div>
+      <div class="row" style="border-top:1px solid var(--line);padding-top:12px"><button class="btn danger" id="finish-race">Bandiera a scacchi</button><span class="sp"></span><button class="btn danger sm" id="reset-live">Azzera il live</button></div>`}
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel"><h2 class="sec">Tempo di guida effettivo</h2><div id="tick-drivers"></div></div>
+    <div class="panel"><h2 class="sec">Registro stint</h2>
+      <ul class="log">${ls.stints.map((s,i)=>`<li><span class="mono">${esc(TIME.format(new Date(s.start)))}</span><span class="lg-main"><span class="sw" style="background:${dColor(s.driverId)}"></span><span>Stint ${i+1} · ${esc(dName(s.driverId))}${s.kart?` <span class="mono muted">#${esc(s.kart)}</span>`:""}</span></span><span class="lg-r mono small">${s.end?fmtMS(s.end-s.start):`<span class="pill acc">in pista</span>`}${s.lap?`<br><span class="muted">${esc(s.lap)}</span>`:""}</span></li>`).reverse().join("")}</ul>
+    </div>
+  </div>${kartPanel(r)}`;
+}
+function kartBest(r,n,st){
+  const k=kartInfo(r,n)||{},seen=(k.seen||[]).map(x=>[lapSec(x.lap),x.lap]).filter(x=>x[0]).sort((a,b)=>a[0]-b[0]);
+  const s=st&&st[n];const ours=s&&s.best?[s.best,s.bestTxt]:null;
+  const all=[...seen,...(ours?[ours]:[])].sort((a,b)=>a[0]-b[0]);
+  return{seenBest:seen[0]||null,seenN:seen.length,ours,best:all[0]||null};
+}
+function kartPanel(r){
+  const st=kartStats(r),pre="k-"+slug(r.track)+"-";
+  const nums=new Set(Object.keys(st));
+  for(const [id,k] of Object.entries(S.karts))if(id.startsWith(pre)&&k&&k.number)nums.add(String(k.number));
+  const list=[...nums].sort((a,b)=>(num(a,1e9)-num(b,1e9))||a.localeCompare(b));
+  const bests=Object.fromEntries(list.map(n=>[n,kartBest(r,n,st)]));
+  const ranked=list.filter(n=>bests[n].best).sort((a,b)=>bests[a].best[0]-bests[b].best[0]);
+  const top=new Set(ranked.slice(0,3)),slow=new Set(ranked.length>5?ranked.slice(-3):[]);
+  const opt=v=>`<option value="">—</option>${Object.entries(RATE).map(([k,[,t]])=>`<option value="${k}"${v===k?" selected":""}>${t}</option>`).join("")}`;
+  return `<div class="panel"><div class="row"><div><h2 class="sec">Kart del circuito</h2><p class="hint">${esc(r.track||"Circuito non indicato")} · voti e tempi restano salvati per le prossime gare qui.</p></div></div>
+  <div class="grid" style="grid-template-columns:96px minmax(110px,140px) auto minmax(160px,1fr) auto;align-items:end;gap:10px" id="kr-form">
+    <label class="fld">N° kart<input id="kr-num" data-keep class="num" type="text" inputmode="numeric" placeholder="11"></label>
+    <label class="fld">Tempo visto<input id="kr-lap" data-keep class="num" type="text" inputmode="decimal" placeholder="1:02.345"></label>
+    <label class="fld">Voto<select id="kr-rate" data-keep style="width:auto">${opt("")}</select></label>
+    <label class="fld">Nota<input id="kr-note" data-keep type="text" placeholder="es. tira a destra, vuoto in uscita"></label>
+    <button class="btn primary" id="kr-save">Salva</button>
+  </div>
+  <p class="hint">Tempo visto: il giro che hai visto fare con quel kart da un altro team. Nella tabella puoi aggiungerne al volo dalla colonna "+ tempo".</p>
+  ${list.length?`<div class="tbl-wrap"><table><thead><tr><th>Kart</th><th>Voto</th><th class="r">Miglior visto</th><th class="r">Nostro best</th><th class="r">Usi</th><th>+ tempo</th><th>Note</th></tr></thead><tbody>${list.map(n=>{const k=kartInfo(r,n)||{},s=st[n]||{uses:0},b=bests[n];
+    return `<tr><td class="num"><b>#${esc(n)}</b> ${top.has(n)?`<span class="pill good">veloce</span>`:slow.has(n)?`<span class="pill bad">lento</span>`:""}</td><td><select data-keep data-kart-rate="${esc(n)}" aria-label="Voto kart ${esc(n)}" style="width:auto">${opt(k.rating||"")}</select></td><td class="num r">${b.seenBest?esc(b.seenBest[1])+(b.seenN>1?` <span class="muted small">(${b.seenN})</span>`:""):"—"}</td><td class="num r">${b.ours?esc(b.ours[1]):"—"}</td><td class="num r">${s.uses||"—"}</td><td><input data-keep data-kart-lap="${esc(n)}" class="num" type="text" inputmode="decimal" placeholder="1:02.3" aria-label="Aggiungi tempo visto kart ${esc(n)}" style="width:100px"></td><td class="small muted">${esc(k.notes||"")}</td></tr>`}).join("")}</tbody></table></div>`:`<p class="hint">Nessun kart ancora. Registra il numero alla partenza e a ogni cambio, oppure aggiungi qui i tempi che vedi.</p>`}
+  </div>`;
+}
+function pitProjection(r,ls){
+  const req=num(r.pitStops),left=Math.max(0,req-ls.pits);
+  const mn=num(r.minStintMin)*60000,mx=num(r.maxStintMin)*60000,pit=num(r.pitMinSec)*1000;
+  const rem=ls.remaining,el=ls.stintMs;
+  let byMax=0;if(mx){const curLeft=Math.max(0,mx-el);if(rem>curLeft)byMax=Math.ceil((rem-curLeft)/mx)}
+  const need=Math.max(left,byMax),extra=Math.max(0,byMax-left);
+  const minTime=need?Math.max(0,mn-el)+need*(mn+pit):0;
+  const slack=rem-minTime;
+  let latest=null;if(need){latest=rem-(need-1)*(mn+pit)-pit-mn;if(mx)latest=Math.min(latest,mx-el)}
+  const idealNext=need?Math.max(0,(el+rem-need*pit)/(need+1)-el):null;
+  return{req,left,byMax,need,extra,minTime,slack,latest,idealNext,rem,mx};
+}
+function tickLive(){
+  const r=currentRace();if(!r)return;const ls=liveState(r,Date.now());if(!ls)return;
+  const c=$("#tick-clock"),s=$("#tick-stint"),d=$("#tick-drivers"),pj=$("#tick-proj");
+  const fin=!!ls.L.finishedAt,P=pitProjection(r,ls);
+  const at=ms=>esc(TIME.format(new Date(ls.now+ms)));
+  if(c){
+    const dots=Array.from({length:P.req},(_,i)=>`<i class="${i<ls.pits?"on":""}"></i>`).join("")+Array.from({length:fin?0:P.extra},()=>`<i class="extra" title="Cambio extra per stint massimo"></i>`).join("")+(ls.pits>P.req?Array.from({length:ls.pits-P.req},()=>`<i class="on"></i>`).join(""):"");
+    c.innerHTML=`
+    <div class="bt"><span class="label">${fin?"Gara conclusa · tempo totale":ls.remaining>0?"Tempo rimanente":"Tempo scaduto"}</span><span class="huge ${ls.remaining<=0&&!fin?"over":""}">${fin?fmtClock(ls.elapsed):fmtClock(Math.max(0,ls.remaining))}</span><span class="sub">trascorso ${fmtClock(ls.elapsed)} · fine ${esc(TIME.format(new Date(ls.raceEnd)))}</span></div>
+    <div class="bt"><span class="label">Cambi pilota</span><span class="pitnum">${ls.pits}<small> / ${P.req}${P.extra&&!fin?` +${P.extra}`:""}</small></span><div class="pitdots" aria-hidden="true">${dots}</div><span class="sub">${fin?"":P.left?`ne mancano ${P.left}${P.extra?` + ${P.extra} per stint max`:""}`:P.extra?`${P.extra} extra per stint max`:"obbligatori completati"}</span></div>
+    <div class="bt"><span class="label">Prossimo da piano</span><span class="name">${ls.next&&!fin?esc(dName(ls.next)):"—"}</span><span class="sub">${ls.planEnd&&!fin&&ls.next?`cambio previsto ${esc(TIME.format(new Date(ls.planEnd)))} · ${ls.planEnd-ls.now>=0?"tra "+fmtMS(ls.planEnd-ls.now):"in ritardo "+fmtMS(ls.now-ls.planEnd)}`:fin?"":"nessun piano per questo stint"}</span></div>`;
+  }
+  if(pj){
+    if(fin||ls.remaining<=0){pj.innerHTML=""}
+    else{
+      let cls,ic,title,txt;
+      if(P.need===0){cls="good";ic="✓";title="Rientri: cambi completati";txt="Puoi arrivare alla bandiera con il pilota in pista."}
+      else if(P.slack<0){cls="bad";ic="!";title="Non rientri con i cambi";txt=`Per fare ${P.need} ${P.need===1?"cambio":"cambi"} servono almeno ${fmtClock(P.minTime)}, restano ${fmtClock(P.rem)}. Rischi la penalità: rientra subito e accorcia gli stint.`}
+      else if(P.extra>0){cls="warn";ic="+";title=`Sfori: serve ${P.extra===1?"un cambio extra":P.extra+" cambi extra"}`;txt=`Con lo stint massimo di ${fmtMin(P.mx/60000)} il tempo che resta non si copre con i soli obbligatori: in totale ti servono ancora ${P.need} cambi.`}
+      else if(P.slack<Math.max(5*60000,P.need*2*60000)){cls="warn";ic="!";title="Rientri, ma il margine è stretto";txt=`Margine ${fmtMS(P.slack)}: non allungare gli stint.`}
+      else{cls="good";ic="✓";title="Rientri con i cambi";txt=`${P.need} ${P.need===1?"cambio":"cambi"} da fare, margine ${fmtClock(P.slack)}.`}
+      const facts=P.need?[`cambi da fare <b>${P.need}</b>`,`prossimo consigliato <b>${P.idealNext>0?"tra "+fmtMS(P.idealNext)+" ("+at(P.idealNext)+")":"ora"}</b>`,P.latest!=null?`ultimo momento utile <b>${P.latest>0?"tra "+fmtMS(P.latest)+" ("+at(P.latest)+")":"già passato"}</b>`:""].filter(Boolean):[];
+      pj.innerHTML=`<div class="proj ${cls}"><span class="ic" aria-hidden="true">${ic}</span><div><b>${esc(title)}</b><span>${esc(txt)}</span>${facts.length?`<div class="proj-facts">${facts.map(f=>`<span>${f}</span>`).join("")}</div>`:""}</div></div>`;
+    }
+  }
+  if(s){
+    const mn=num(r.minStintMin)*60000,mx=num(r.maxStintMin)*60000,el=ls.stintMs;
+    let cls="good",msg="Stint regolare.";
+    if(fin){cls="info";msg="Gara terminata."}
+    else if(mn&&el<mn){cls="info";msg=`Cambio non ancora valido: mancano ${fmtMS(mn-el)} allo stint minimo.`}
+    else if(mx&&el>mx){cls="bad";msg=`Stint massimo superato di ${fmtMS(el-mx)}. Richiamare subito il pilota.`}
+    else if(mx&&mx-el<5*60000){cls="warn";msg=`Finestra di rientro: ${fmtMS(mx-el)} allo stint massimo.`}
+    else if(mx){msg=`Cambio valido. ${fmtMS(mx-el)} allo stint massimo.`}
+    else if(!fin&&P.need&&P.latest!=null&&P.latest<5*60000){cls=P.latest<=0?"bad":"warn";msg=P.latest<=0?"Oltre l'ultimo momento utile: rientra adesso.":`Rientra entro ${fmtMS(P.latest)} per stare nei cambi.`}
+    else if(!fin&&P.need&&P.idealNext!=null){msg=P.idealNext>0?`Prossimo cambio consigliato tra ${fmtMS(P.idealNext)}.`:"Momento buono per il cambio."}
+    const scale=Math.max(mx||0,el,1),pct=Math.min(100,el/scale*100);
+    s.style.borderLeftColor=dColor(ls.cur.driverId);
+    const kb=ls.cur.kart?kartBest(r,ls.cur.kart,null):null;
+    s.innerHTML=`<div class="row"><span class="label">In pista · stint ${ls.stints.length}</span><span class="sp"></span>${kartPill(r,ls.cur.kart)}${r.minWeightKg&&drv(ls.cur.driverId)?.weight?`<span class="pill">zavorra ${ballast(num(drv(ls.cur.driverId).weight),num(r.minWeightKg)).toLocaleString("it-IT")} kg</span>`:""}</div>
+      <div style="font-family:var(--f-display);font-weight:700;font-size:40px;text-transform:uppercase;line-height:1">${esc(dName(ls.cur.driverId))}</div>
+      <div class="row" style="align-items:baseline"><span class="huge">${fmtMS(el)}</span><span class="muted small">nello stint${kb&&kb.seenBest?` · kart visto girare in <b class="mono">${esc(kb.seenBest[1])}</b>`:""}</span></div>
+      <div class="bar"><div class="fill ${cls==="bad"?"bad":cls==="warn"?"warn":"good"}" style="width:${pct}%"></div>${mn?`<div class="mark" style="left:${mn/scale*100}%" title="Stint minimo"></div>`:""}${mx?`<div class="mark" style="left:calc(${mx/scale*100}% - 2px)" title="Stint massimo"></div>`:""}</div>
+      ${mn||mx?`<div class="axis"><span>0'</span>${mn?`<span>min ${fmtMin(mn/60000)}</span>`:""}${mx?`<span>max ${fmtMin(mx/60000)}</span>`:""}</div>`:""}
+      <div class="alert ${cls}">${esc(msg)}</div>`;
+  }
+  if(d){
+    const dmn=num(r.minDriverMin)*60000,dmx=num(r.maxDriverMin)*60000;
+    const rows=Object.entries(ls.tot).filter(([id])=>S.drivers[id]).map(([id,ms])=>{
+      let p;if(dmx&&ms>dmx)p=`<span class="pill bad">oltre max</span>`;else if(dmn&&ms>=dmn)p=`<span class="pill good">minimo ok</span>`;else if(dmn)p=`<span class="pill warn">mancano ${fmtMin((dmn-ms)/60000)}</span>`;else p="";
+      return `<tr><td><span class="row" style="gap:8px;flex-wrap:nowrap"><span class="sw" style="background:${dColor(id)}"></span>${esc(dName(id))}</span></td><td class="num r">${fmtClock(ms)}</td><td class="r">${p}</td></tr>`}).join("");
+    d.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Pilota</th><th class="r">Guida</th><th class="r">${dmn?"Min "+fmtMin(dmn/60000):"Stato"}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+}
+
+/* Costi */
+let costFilter="all";
+function shareOf(e){
+  const r=e.raceId&&S.races[e.raceId]?{id:e.raceId,...S.races[e.raceId]}:null;
+  let ids=r?crew(r):[];if(!ids.length)ids=drivers().map(d=>d.id);return ids;
+}
+function vCosti(){
+  const all=expenses(),es=costFilter==="all"?all:all.filter(e=>(e.raceId||"season")===costFilter);
+  const tot=es.reduce((a,e)=>a+num(e.amount),0);
+  const bal={};for(const d of drivers())bal[d.id]=0;bal.cassa=0;
+  const owed={};
+  for(const e of es){const a=num(e.amount),ids=shareOf(e);if(bal[e.paidBy]==null)bal[e.paidBy]=0;bal[e.paidBy]+=a;if(ids.length)for(const id of ids){bal[id]-=a/ids.length;owed[id]=(owed[id]||0)+a/ids.length}}
+  const pos=Object.entries(bal).filter(([,v])=>v>0.005).map(([k,v])=>[k,v]).sort((a,b)=>b[1]-a[1]);
+  const neg=Object.entries(bal).filter(([,v])=>v<-0.005).map(([k,v])=>[k,-v]).sort((a,b)=>b[1]-a[1]);
+  const moves=[];let i=0,j=0;while(i<neg.length&&j<pos.length){const x=Math.min(neg[i][1],pos[j][1]);moves.push([neg[i][0],pos[j][0],x]);neg[i][1]-=x;pos[j][1]-=x;if(neg[i][1]<.005)i++;if(pos[j][1]<.005)j++}
+  const byCat={};for(const e of es)byCat[e.category||"Altro"]=(byCat[e.category||"Altro"]||0)+num(e.amount);
+  return `<div class="head"><div><h1>Costi</h1><p>Spese della squadra, quota per pilota e chi deve saldare chi.</p></div><div class="row"><select id="cost-filter" aria-label="Filtra per gara" style="width:auto"><option value="all">Tutta la stagione</option><option value="season"${costFilter==="season"?" selected":""}>Spese generali</option>${races().map(r=>`<option value="${esc(r.id)}"${costFilter===r.id?" selected":""}>${esc(r.name)}</option>`).join("")}</select><button class="btn primary" data-act="new-expense">Aggiungi spesa</button></div></div>
+  ${exampleBanner()}
+  <div class="grid g4">
+    <div class="panel tight stat"><span class="label">Totale</span><span class="big">${EUR.format(tot)}</span></div>
+    ${Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`<div class="panel tight stat"><span class="label">${esc(k)}</span><span class="big">${EUR.format(v)}</span><span class="muted small">${tot?Math.round(v/tot*100):0}% del totale</span></div>`).join("")}
+  </div>
+  <div class="grid g2">
+    <div class="panel"><h2 class="sec">Saldi</h2>
+      <div class="tbl-wrap"><table><thead><tr><th>Chi</th><th class="r">Quota</th><th class="r">Saldo</th></tr></thead><tbody>
+      ${Object.entries(bal).filter(([k,v])=>k!=="cassa"||Math.abs(v)>.005).map(([k,v])=>`<tr><td>${esc(dName(k))}</td><td class="num r">${k==="cassa"?"—":EUR.format(owed[k]||0)}</td><td class="num r" style="color:${v>.005?"var(--good)":v<-.005?"var(--bad)":"var(--muted)"}">${v>0?"+":""}${EUR.format(v)}</td></tr>`).join("")||`<tr><td colspan="3" class="muted">Nessun pilota.</td></tr>`}
+      </tbody></table></div>
+      <p class="muted small" style="margin:0">Ogni spesa di gara si divide tra l'equipaggio di quella gara; le spese generali tra tutti i piloti. Saldo positivo: deve ricevere.</p>
+    </div>
+    <div class="panel"><h2 class="sec">Per pareggiare</h2>
+      ${moves.length?`<ul class="checks">${moves.map(([a,b,x])=>`<li class="warn"><span><b>${esc(dName(a))}</b> versa <b class="mono">${EUR.format(x)}</b> a <b>${esc(dName(b))}</b></span></li>`).join("")}</ul>`:`<p class="muted" style="margin:0">Conti in pari.</p>`}
+    </div>
+  </div>
+  <div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Gara</th><th>Pagato da</th><th class="r">Importo</th></tr></thead><tbody>
+  ${es.map(e=>`<tr class="clickable" data-edit-expense="${esc(e.id)}"><td class="num">${e.date?esc(new Date(e.date+"T12:00").toLocaleDateString("it-IT")):"—"}</td><td>${esc(e.label)}</td><td><span class="pill">${esc(e.category||"Altro")}</span></td><td class="small">${e.raceId&&S.races[e.raceId]?esc(S.races[e.raceId].name):"<span class=\"muted\">Generale</span>"}</td><td>${esc(dName(e.paidBy))}</td><td class="num r">${EUR.format(num(e.amount))}</td></tr>`).join("")||`<tr><td colspan="6" class="muted">Nessuna spesa registrata.</td></tr>`}
+  </tbody></table></div>`;
+}
+
+/* ---------- form modali ---------- */
+function field(f,v){
+  const id="f-"+f.key,val=v==null?(f.def??""):v,cls=f.full?"fld full":"fld";
+  const lab=`${esc(f.label)}${f.hint?` <small>${esc(f.hint)}</small>`:""}`;
+  if(f.type==="select")return `<label class="${cls}">${lab}<select id="${id}" name="${f.key}">${f.options.map(([k,t])=>`<option value="${esc(k)}"${String(k)===String(val)?" selected":""}>${esc(t)}</option>`).join("")}</select></label>`;
+  if(f.type==="textarea")return `<label class="${cls}">${lab}<textarea id="${id}" name="${f.key}">${esc(val)}</textarea></label>`;
+  return `<label class="${cls}">${lab}<input id="${id}" name="${f.key}" type="${f.type||"text"}"${f.type==="number"?` class="num" step="${f.step||1}" min="0"`:""}${f.req?" required":""} value="${esc(val)}"></label>`;
+}
+function openForm({title,intro,fields,values,onSave,onDelete}){
+  const m=$("#modal");
+  m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title"><h2 id="m-title">${esc(title)}</h2>${intro?`<div class="alert info">${esc(intro)}</div>`:""}<form id="m-form" novalidate><div class="fgrid">${fields.map(f=>field(f,values&&values[f.key])).join("")}</div><p id="m-err" class="small" style="color:var(--bad);margin:0" hidden></p><div class="m-actions" style="margin-top:14px">${onDelete?`<button type="button" class="btn danger" id="m-del">Elimina</button>`:""}<span class="sp"></span><button type="button" class="btn" id="m-cancel">Annulla</button><button class="btn primary" type="submit">Salva</button></div></form></div>`;
+  m.hidden=false;
+  const first=m.querySelector("input,select,textarea");first&&first.focus();
+  const close=()=>{m.hidden=true;m.innerHTML=""};
+  $("#m-cancel").onclick=close;
+  m.onclick=e=>{if(e.target===m)close()};
+  if(onDelete){const b=$("#m-del");b.onclick=()=>{if(b.classList.contains("armed")){onDelete();close()}else{b.classList.add("armed");b.textContent="Conferma eliminazione"}}}
+  $("#m-form").onsubmit=e=>{
+    e.preventDefault();const o={};
+    for(const f of fields){const el=document.getElementById("f-"+f.key);let v=el.value.trim();if(f.type==="number")v=v===""?"":num(v);o[f.key]=v}
+    const miss=fields.filter(f=>f.req&&(o[f.key]===""||o[f.key]==null));
+    if(miss.length){const er=$("#m-err");er.hidden=false;er.textContent="Compila: "+miss.map(f=>f.label).join(", ")+".";return}
+    onSave(o);close();
+  };
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#modal").hidden){$("#modal").hidden=true;$("#modal").innerHTML=""}});
+
+const DRIVER_F=[
+  {key:"name",label:"Nome e cognome",req:true,full:true},
+  {key:"weight",label:"Peso (kg)",type:"number",step:"0.5",hint:"con tuta e casco"},
+  {key:"role",label:"Ruolo",type:"select",options:[["Pilota","Pilota"],["Riserva","Riserva"],["Team manager","Team manager"]],def:"Pilota"},
+  {key:"phone",label:"Telefono",type:"tel",full:true},
+  {key:"notes",label:"Note",type:"textarea",full:true,hint:"taglia tuta, preferenze sedile, disponibilità"}];
+const RACE_F=[
+  {key:"name",label:"Nome gara",req:true,full:true},
+  {key:"track",label:"Circuito",full:true},
+  {key:"date",label:"Data",type:"date"},
+  {key:"startTime",label:"Orario partenza",type:"time"},
+  {key:"durationMin",label:"Durata (minuti)",type:"number",req:true,hint:"6 ore = 360"},
+  {key:"kart",label:"Kart di partenza",hint:"numero"},
+  {key:"minCrew",label:"Piloti minimi per team",type:"number"},
+  {key:"entryFee",label:"Iscrizione per team (€)",type:"number",step:"0.01"},
+  {key:"pitStops",label:"Cambi pilota obbligatori",type:"number"},
+  {key:"pitMinSec",label:"Sosta minima ai box (secondi)",type:"number"},
+  {key:"minStintMin",label:"Stint minimo (minuti)",type:"number"},
+  {key:"maxStintMin",label:"Stint massimo (minuti)",type:"number"},
+  {key:"minDriverMin",label:"Guida minima per pilota (min)",type:"number"},
+  {key:"maxDriverMin",label:"Guida massima per pilota (min)",type:"number"},
+  {key:"minWeightKg",label:"Peso minimo pilota (kg)",type:"number",step:"0.5"},
+  {key:"notes",label:"Note",type:"textarea",full:true}];
+const CATS=["Iscrizione","Noleggio kart","Carburante","Gomme","Trasferta","Vitto e alloggio","Abbigliamento","Altro"];
+function expenseF(){return[
+  {key:"label",label:"Descrizione",req:true,full:true},
+  {key:"amount",label:"Importo (€)",type:"number",step:"0.01",req:true},
+  {key:"date",label:"Data",type:"date",def:new Date().toISOString().slice(0,10)},
+  {key:"category",label:"Categoria",type:"select",options:CATS.map(c=>[c,c])},
+  {key:"raceId",label:"Gara",type:"select",options:[["","Spesa generale di stagione"],...races().map(r=>[r.id,r.name])],def:costFilter!=="all"&&costFilter!=="season"?costFilter:""},
+  {key:"paidBy",label:"Pagato da",type:"select",full:true,options:[["cassa","Cassa team"],...drivers().map(d=>[d.id,d.name])]}]}
+
+function editDriver(id){
+  const d=id?S.drivers[id]:null;
+  openForm({title:d?"Modifica pilota":"Nuovo pilota",fields:DRIVER_F,values:d,
+    onSave:o=>{const base=d?clone(d):{createdAt:Date.now(),colorIdx:drivers().length%COLORS};save("drivers",id||uid(),{...base,...o});toast(d?"Pilota aggiornato":"Pilota aggiunto")},
+    onDelete:d?()=>{removeDoc("drivers",id);toast("Pilota eliminato")}:null});
+}
+function editRace(id,prefill){
+  const r=id?S.races[id]:null;
+  openForm({title:r?"Regolamento gara":prefill?"Controlla i dati letti":"Nuova gara",intro:prefill?"Ho letto questi dati dalla locandina. Verificali e completa quello che manca prima di salvare.":"",fields:RACE_F,values:r||prefill||{durationMin:360,pitStops:6,minStintMin:20,maxStintMin:60},
+    onSave:o=>{const nid=id||uid();const base=r?clone(r):{driverIds:drivers().filter(x=>x.role!=="Team manager").map(x=>x.id),plan:[],createdAt:Date.now()};save("races",nid,{...base,...o});setCur(nid);toast(r?"Gara aggiornata":"Gara creata")},
+    onDelete:r?()=>{removeDoc("races",id);toast("Gara eliminata")}:null});
+}
+function editExpense(id){
+  const e=id?S.expenses[id]:null;
+  openForm({title:e?"Modifica spesa":"Nuova spesa",fields:expenseF(),values:e,
+    onSave:o=>{save("expenses",id||uid(),{...(e?clone(e):{createdAt:Date.now()}),...o});toast(e?"Spesa aggiornata":"Spesa registrata")},
+    onDelete:e?()=>{removeDoc("expenses",id);toast("Spesa eliminata")}:null});
+}
+function putRace(r){const {id,...rest}=r;save("races",id,rest)}
+
+/* ---------- eventi ---------- */
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-act],[data-cur],[data-edit-driver],[data-edit-race],[data-open-race],[data-edit-expense],#load-ex,#clear-ex");
+  if(!t)return;
+  if(t.dataset.cur)setCur(t.dataset.cur);
+  const a=t.dataset.act;
+  if(a==="new-driver")editDriver(null);
+  else if(a==="new-race")editRace(null);
+  else if(a==="new-expense")editExpense(null);
+  else if(t.dataset.editDriver)editDriver(t.dataset.editDriver);
+  else if(t.dataset.editRace)editRace(t.dataset.editRace);
+  else if(t.dataset.editExpense)editExpense(t.dataset.editExpense);
+  else if(t.dataset.openRace){setCur(t.dataset.openRace);location.hash="strategia"}
+  else if(t.id==="load-ex")loadExamples();
+  else if(t.id==="clear-ex"){if(t.classList.contains("armed")){for(const c of COLS)for(const [id,x] of Object.entries(S[c]))if(x.example)removeDoc(c,id);toast("Dati di esempio rimossi")}else{t.classList.add("btn","danger","armed");t.textContent="Conferma: rimuovi esempi"}}
+});
+function armed(btn,label,fn){btn.onclick=()=>{if(btn.classList.contains("armed"))fn();else{btn.classList.add("armed");btn.textContent=label;setTimeout(()=>{if(btn.isConnected){btn.classList.remove("armed");render()}},4000)}}}
+const bind={
+  strategia(){
+    const r=currentRace();if(!r)return;
+    const sel=$("#race-sel");if(sel)sel.onchange=()=>{setCur(sel.value);render()};
+    document.querySelectorAll("[data-crew]").forEach(b=>b.onclick=()=>{const x=clone(S.races[r.id]);const ids=new Set(x.driverIds||[]);ids.has(b.dataset.crew)?ids.delete(b.dataset.crew):ids.add(b.dataset.crew);x.driverIds=drivers().map(d=>d.id).filter(id=>ids.has(id));save("races",r.id,x)});
+    const g=$("#gen-plan");if(g)g.onclick=()=>{const x=clone(S.races[r.id]);x.plan=genPlan({...x});save("races",r.id,x);toast("Piano generato")};
+    const mut=f=>{const x=clone(S.races[r.id]);x.plan=x.plan||[];f(x.plan,x);save("races",r.id,x)};
+    document.querySelectorAll("[data-st-drv]").forEach(s=>s.onchange=()=>mut(p=>p[+s.dataset.stDrv].driverId=s.value));
+    document.querySelectorAll("[data-st-dur]").forEach(s=>s.onchange=()=>mut(p=>p[+s.dataset.stDur].durationMin=Math.max(1,Math.round(num(s.value,1)))));
+    document.querySelectorAll("[data-st-up]").forEach(b=>b.onclick=()=>mut(p=>{const i=+b.dataset.stUp;[p[i-1],p[i]]=[p[i],p[i-1]]}));
+    document.querySelectorAll("[data-st-down]").forEach(b=>b.onclick=()=>mut(p=>{const i=+b.dataset.stDown;[p[i+1],p[i]]=[p[i],p[i+1]]}));
+    document.querySelectorAll("[data-st-del]").forEach(b=>b.onclick=()=>mut(p=>p.splice(+b.dataset.stDel,1)));
+    const add=$("#add-stint");if(add)add.onclick=()=>mut((p,x)=>{const ids=crew(x);const last=p[p.length-1];const nx=ids[(ids.indexOf(last?.driverId)+1)%Math.max(1,ids.length)]||"";p.push({driverId:nx,durationMin:num(x.minStintMin)||30})});
+    const fit=$("#fit-plan");if(fit)fit.onclick=()=>mut((p,x)=>{if(!p.length)return;const others=p.slice(0,-1).reduce((a,s)=>a+num(s.durationMin),0);p[p.length-1].durationMin=Math.max(1,num(x.durationMin)-others)});
+    const nt=$("#race-notes");if(nt)nt.onchange=()=>{const x=clone(S.races[r.id]);x.notes=nt.value;save("races",r.id,x)};
+  },
+  live(){
+    const r=currentRace();if(!r)return;
+    const sel=$("#race-sel");if(sel)sel.onchange=()=>{setCur(sel.value);render()};
+    const st=$("#start-race");if(st)st.onclick=()=>{
+      let at=Date.now();const v=$("#start-at").value;
+      if(v){const [h,m,s]=v.split(":").map(Number);const d=new Date();d.setHours(h,m,s||0,0);if(d.getTime()>Date.now()+60000)d.setDate(d.getDate()-1);at=d.getTime()}
+      const x=clone(S.races[r.id]);x.live={startedAt:at,events:[{at,driverId:$("#start-drv").value,kart:$("#start-kart").value.trim()||null}]};save("races",r.id,x);toast("Gara avviata");
+    };
+    const pk=$("#pit-kart"),pki=$("#pit-kart-info");
+    if(pk&&pki)pk.oninput=()=>{const n=pk.value.trim();if(!n){pki.innerHTML="";return}const k=kartInfo(r,n),b=kartBest(r,n,kartStats(r));
+      const parts=[];if(k&&RATE[k.rating])parts.push(`<span class="pill ${RATE[k.rating][0]}">${RATE[k.rating][1]}</span>`);
+      if(b.best)parts.push(`<span class="mono">best ${esc(b.best[1])}</span>`);
+      if(k&&k.notes)parts.push(`<span class="muted">${esc(k.notes)}</span>`);
+      pki.innerHTML=parts.length?parts.join(" "):`<span class="muted">Nessuna info su questo kart</span>`};
+    const pit=$("#do-pit");if(pit)pit.onclick=()=>{
+      const x=clone(S.races[r.id]);const ls=liveState({...x},Date.now());const nd=$("#pit-drv").value;
+      const mn=num(x.minStintMin)*60000,rate=$("#pit-rate").value;
+      if(rate&&ls.cur.kart)rateKart(x,ls.cur.kart,rate);
+      x.live.events.push({at:Date.now(),driverId:nd,kart:$("#pit-kart").value.trim()||null,prevBestLap:$("#pit-lap").value.trim()||null});
+      save("races",r.id,x);
+      toast(mn&&ls.stintMs<mn?`Cambio registrato, ma lo stint era sotto il minimo (${fmtMS(ls.stintMs)}).`:`Cambio registrato: in pista ${dName(nd)}`);
+    };
+    const un=$("#undo-pit");if(un)armed(un,"Conferma annullamento",()=>{const x=clone(S.races[r.id]);if(x.live.events.length>1)x.live.events.pop();save("races",r.id,x);toast("Ultimo cambio annullato")});
+    const fi=$("#finish-race");if(fi)armed(fi,"Conferma fine gara",()=>{const x=clone(S.races[r.id]);x.live.finishedAt=Date.now();x.live.finalBestLap=($("#pit-lap")?.value||"").trim()||null;const fr=$("#pit-rate")?.value,lk=(x.live.events[x.live.events.length-1]||{}).kart;if(fr&&lk)rateKart(x,lk,fr);save("races",r.id,x);toast("Gara conclusa")});
+    const ks=$("#kr-save");if(ks)ks.onclick=()=>{
+      const n=$("#kr-num").value.trim();if(!n){toast("Scrivi il numero del kart.");return}
+      const lap=$("#kr-lap").value.trim();if(lap&&!lapSec(lap)){toast("Tempo non valido: scrivi ad esempio 1:02.345 o 62.3");return}
+      const k=kartInfo(r,n)||{};rateKart(r,n,$("#kr-rate").value||k.rating||"",$("#kr-note").value.trim()||k.notes||"");
+      if(lap)addKartLap(r,n,lap);
+      toast(`Kart #${n} salvato${lap?" con tempo "+lap:""}`);
+    };
+    document.querySelectorAll("[data-kart-lap]").forEach(inp=>{
+      const go=()=>{const v=inp.value.trim();if(!v)return;if(addKartLap(r,inp.dataset.kartLap,v)){inp.value="";toast(`Kart #${inp.dataset.kartLap}: tempo ${v} aggiunto`)}};
+      inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}};
+      inp.onchange=go;
+    });
+    document.querySelectorAll("[data-kart-rate]").forEach(s=>s.onchange=()=>{rateKart(r,s.dataset.kartRate,s.value);toast(`Kart #${s.dataset.kartRate}: ${s.value?RATE[s.value][1]:"senza valutazione"}`)});
+    const rs=$("#reset-live");if(rs)armed(rs,"Conferma: cancella il live",()=>{const x=clone(S.races[r.id]);delete x.live;save("races",r.id,x);toast("Live azzerato")});
+  },
+  costi(){const f=$("#cost-filter");if(f)f.onchange=()=>{costFilter=f.value;render()}}
+};
+
+function tick(){
+  const cd=$("#tick-countdown");
+  if(cd){const s=num(cd.dataset.start);if(!s)cd.textContent="—";else{const d=s-Date.now();if(d<=0)cd.textContent="ora";else{const days=Math.floor(d/864e5);cd.textContent=days?`${days} g ${Math.floor(d%864e5/36e5)} h`:fmtClock(d)}}}
+  if(route==="live")tickLive();
+  if(route==="strategia"){const els=document.querySelectorAll("[data-cur-el]");if(els.length){const r=currentRace(),ls=r&&liveState(r,Date.now());if(ls)els.forEach(e=>e.textContent=fmtMS(ls.stintMs))}}
+}
+setInterval(tick,1000);
+
+/* ---------- esempio ---------- */
+function exampleData(){
+  const d=["Pilota A","Pilota B","Pilota C","Pilota D"].map((n,i)=>["exd"+(i+1),{name:n+" (esempio)",weight:[72,81,68,77][i],role:"Pilota",phone:"",notes:"",colorIdx:i,createdAt:i+1,example:true}]);
+  const ids=d.map(x=>x[0]);
+  const r1={name:"6 Ore d'Inverno (esempio)",track:"Kartodromo di esempio",date:"2026-12-13",startTime:"10:00",durationMin:360,kart:"27",pitStops:9,pitMinSec:120,minStintMin:20,maxStintMin:45,minDriverMin:60,maxDriverMin:150,minWeightKg:85,driverIds:ids,notes:"",createdAt:1,example:true};
+  r1.plan=Array.from({length:10},(_,i)=>({driverId:ids[i%ids.length],durationMin:36}));
+  const r2={name:"3 Ore di Primavera (esempio)",track:"Kartodromo di esempio",date:"2027-03-21",startTime:"14:30",durationMin:180,kart:"27",pitStops:5,pitMinSec:90,minStintMin:15,maxStintMin:40,minDriverMin:30,maxDriverMin:90,minWeightKg:85,driverIds:ids.slice(0,3),plan:[],notes:"",createdAt:2,example:true};
+  const ex=[["exe1",{label:"Iscrizione 6 Ore",amount:900,category:"Iscrizione",raceId:"exr1",paidBy:"cassa",date:"2026-11-20",example:true}],["exe2",{label:"Noleggio kart e motore",amount:1200,category:"Noleggio kart",raceId:"exr1",paidBy:"exd1",date:"2026-11-22",example:true}],["exe3",{label:"Furgone e autostrada",amount:240,category:"Trasferta",raceId:"exr1",paidBy:"exd2",date:"2026-11-25",example:true}],["exe4",{label:"Tute team",amount:480,category:"Abbigliamento",raceId:"",paidBy:"exd3",date:"2026-10-05",example:true}]];
+  return{drivers:d,races:[["exr1",r1],["exr2",r2]],expenses:ex};
+}
+function loadExamples(){const x=exampleData();for(const c of COLS)for(const [id,v] of (x[c]||[]))save(c,id,v);setCur("exr1");toast("Dati di esempio caricati")}
+
+/* ---------- gara da locandina (Claude legge l'immagine) ---------- */
+let sampleFn=null,imgTypes=null;
+function aiBtn(){return sampleFn&&imgTypes?`<button class="btn" data-act="from-flyer">Crea da locandina</button>`:""}
+async function initSample(){
+  try{
+    if(!(window.claude&&typeof window.claude.use==="function"))return;
+    const s=await window.claude.use("sample");if(!s)return;
+    const lim=await s.limits().catch(()=>null);if(!lim||!lim.images)return;
+    sampleFn=s;imgTypes=lim.images.mediaTypes||["image/jpeg","image/png","image/webp"];render();
+  }catch(e){}
+}
+function pickFlyer(){
+  const inp=document.createElement("input");inp.type="file";inp.accept=imgTypes.join(",");
+  inp.onchange=()=>{if(inp.files&&inp.files[0])readFlyer(inp.files[0])};
+  inp.click();
+}
+const FLYER_PROMPT=today=>`L'immagine è la locandina o il regolamento di una gara di kart endurance. Oggi è ${today}.
+Estrai i dati e rispondi SOLO con un oggetto JSON con queste chiavi (null se il dato non c'è, non inventare):
+{"name": nome breve della gara, "track": nome del kartodromo e località, "date": "AAAA-MM-GG" (se manca l'anno usa la prossima occorrenza da oggi), "startTime": "HH:MM" orario di partenza della gara, "durationMin": durata gara in minuti, "pitStops": cambi pilota obbligatori, "pitMinSec": sosta minima ai box in secondi, "minStintMin": stint minimo in minuti, "maxStintMin": stint massimo in minuti, "minDriverMin": guida minima per pilota in minuti, "maxDriverMin": guida massima per pilota in minuti, "minWeightKg": peso minimo pilota in kg, "minCrew": numero minimo di piloti per team, "entryFee": quota di iscrizione per team in euro, "notes": testo in italiano con programma orario (ritrovo, libere, qualifiche, arrivo), formato qualifiche, campionato, premi, contatti e ogni altra regola utile, una voce per riga}`;
+function readFlyer(file){
+  const m=$("#modal"),ctl=new AbortController();
+  m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title"><h2 id="m-title">Lettura locandina</h2><p class="muted" id="fl-msg" style="margin:0">Claude sta leggendo regolamento e orari. Di solito servono 10–40 secondi.</p><div class="m-actions"><span class="sp"></span><button class="btn" id="fl-stop" type="button">Annulla</button></div></div>`;
+  m.hidden=false;
+  $("#fl-stop").onclick=()=>{ctl.abort();m.hidden=true;m.innerHTML=""};
+  const today=new Date().toISOString().slice(0,10);
+  sampleFn.json(FLYER_PROMPT(today),{images:[file],signal:ctl.signal}).then(o=>{
+    if(!o||typeof o!=="object")throw{code:"invalid_json"};
+    const p={};
+    for(const k of ["name","track","notes"])if(o[k]!=null)p[k]=String(o[k]).slice(0,4000);
+    if(typeof o.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(o.date))p.date=o.date;
+    if(typeof o.startTime==="string"&&/^\d{1,2}:\d{2}$/.test(o.startTime))p.startTime=o.startTime.padStart(5,"0");
+    for(const k of ["durationMin","pitStops","pitMinSec","minStintMin","maxStintMin","minDriverMin","maxDriverMin","minWeightKg","minCrew","entryFee"])if(o[k]!=null&&isFinite(num(o[k],NaN)))p[k]=num(o[k]);
+    m.hidden=true;m.innerHTML="";
+    editRace(null,p);
+  }).catch(e=>{
+    if(e&&e.code==="cancelled")return;
+    const c=e&&e.code,msg=c==="not_granted"||c==="sampling_disabled"?"Lettura con Claude non autorizzata. Crea la gara a mano.":c==="image_rejected"?"Immagine non leggibile: prova un JPG o PNG più piccolo.":c==="rate_limited"?"Troppe richieste o limite di utilizzo raggiunto. Riprova più tardi.":c==="invalid_json"?"Non sono riuscito a ricavare i dati. Riprova o crea la gara a mano.":"Lettura non riuscita. Riprova tra poco.";
+    if(c==="not_granted"||c==="sampling_disabled"||c==="images_unavailable"){sampleFn=null;render()}
+    const el=$("#fl-msg");if(el){el.textContent=msg;el.style.color="var(--bad)";$("#fl-stop").textContent="Chiudi"}
+  });
+}
+document.addEventListener("click",e=>{if(e.target.closest('[data-act="from-flyer"]')&&sampleFn)pickFlyer()});
+
+/* ---------- tema chiaro / scuro ---------- */
+function applyTheme(t){
+  const root=document.documentElement;
+  if(t==="light"||t==="dark")root.setAttribute("data-theme",t);else root.removeAttribute("data-theme");
+  document.querySelectorAll("[data-theme-set]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.themeSet===(t||"auto"))));
+}
+let themePref="auto";try{themePref=localStorage.getItem("muretto-theme")||"auto"}catch(e){}
+applyTheme(themePref);
+document.querySelectorAll("[data-theme-set]").forEach(b=>b.onclick=()=>{themePref=b.dataset.themeSet;try{localStorage.setItem("muretto-theme",themePref)}catch(e){}applyTheme(themePref)});
+
+/* ---------- menu laterale richiudibile ---------- */
+function applyRail(min){
+  $(".app").classList.toggle("rail-min",min);
+  const t=$("#rail-toggle");t.setAttribute("aria-expanded",String(!min));t.setAttribute("aria-label",min?"Apri menu":"Chiudi menu");t.title=min?"Apri menu":"Chiudi menu";
+}
+let railMin=false;try{railMin=localStorage.getItem("muretto-rail")==="min"}catch(e){}
+applyRail(railMin);
+$("#rail-toggle").onclick=()=>{railMin=!railMin;try{localStorage.setItem("muretto-rail",railMin?"min":"open")}catch(e){}applyRail(railMin)};
+
+setRoute();
+initStore();
+initSample();
+})();
+</script>
+
+</body>
+</html>
