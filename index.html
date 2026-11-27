@@ -625,13 +625,13 @@ function vLive(){
       <label class="fld">Partenza effettiva <small>lascia vuoto per adesso</small><input id="start-at" data-keep type="time" step="1"></label></div>
       <div class="row"><button class="btn primary big-btn" id="start-race"${ds.length?"":" disabled"}>Avvia gara</button></div>
       ${ds.length?"":`<p class="muted">Aggiungi i piloti e scegli l'equipaggio in Strategia.</p>`}
-    </div>${TIMING_URL?`<div class="panel" id="timing-panel"></div>`:""}${kartPanel(r)}`;
+    </div>${TIMING_URL?`<div class="panel" id="timing-panel"></div>${sessionsPanel(r)}`:""}${kartPanel(r)}`;
   }
   const fin=!!ls.L.finishedAt,nextId=ls.next&&ls.next!==ls.cur.driverId?ls.next:(ds.find(d=>d.id!==ls.cur.driverId)||ds[0]||{}).id;
   return head+`
   <div class="board" id="tick-clock" aria-live="off"></div>
   <div id="tick-proj"></div>
-  ${TIMING_URL?`<div class="panel" id="timing-panel"></div>`:""}
+  ${TIMING_URL?`<div class="panel" id="timing-panel"></div>${sessionsPanel(r)}`:""}
   <div class="grid g2">
     <div class="panel stint-card" id="tick-stint" style="border-left-color:${dColor(ls.cur.driverId)}"></div>
     <div class="panel">
@@ -1036,6 +1036,43 @@ function tOur(r,rows){
   if(!x&&r){const ls=liveState(r,Date.now());const k=ls&&ls.cur.kart;if(k)x=rows.find(p=>String(p.kart)===String(k))}
   if(x)tOurId=x.id;return x;
 }
+/* tempo in pista dall'ultima sosta: giri dopo il passaggio ai box + tempo dall'ultimo transito */
+function stintTime(p,live){
+  const tp=teamPits(p),laps=(p.tempi||[]).filter(x=>x.g>tp.last).reduce((a,x)=>a+(x.t||0),0);
+  const since=live&&p.ultimoTransito&&!p.bandiera?Math.max(0,(Date.now()-new Date(p.ultimoTransito).getTime())/1000):0;
+  return laps+since;
+}
+function sesKind(s){const t=(String(s&&s.titolo||"")+" "+String(s&&s.modo||"")).toUpperCase();if(/QUALI/.test(t))return"Qualifiche";if(/GARA|RACE/.test(t))return"Gara";if(/LIBER|PROV|PRACT|LIVE/.test(t))return"Libere";return"Sessione"}
+const KIND_PILL={Libere:"",Qualifiche:"acc",Gara:"bad",Sessione:""};
+function sesRelevant(r,s,rows){
+  if(!r||!s)return false;const n=String(r.timingName||"").trim().toUpperCase();
+  if(n&&(rows||[]).some(p=>String(p.nome||"").toUpperCase().includes(n)))return true;
+  const st=raceStart(r);if(!st||!s.inizio)return false;const t=new Date(s.inizio).getTime();
+  return t>=st.getTime()-90*60000&&t<=st.getTime()+(num(r.durationMin)+60)*60000;
+}
+function saveSession(r,s,rows){
+  if(!s||!(s.inizio||s.fine)||!rows||!rows.length)return;
+  const key="s"+new Date(s.inizio||s.fine).getTime();const cur=S.races[r.id];if(!cur||(cur.sessions&&cur.sessions[key]))return;
+  const x=clone(cur);
+  x.sessions={...(x.sessions||{}),[key]:{titolo:s.titolo||"",kind:sesKind(s),inizio:s.inizio||null,fine:s.fine||null,
+    rows:rows.map(p=>({pos:p.posizione??null,kart:p.kart??null,nome:p.nome||"",giri:p.giri??null,migliore:p.migliore??null,distacco:p.distacco??null,distaccoGiri:p.distaccoGiri||0}))}};
+  save("races",r.id,x);toast(`${sesKind(s)} salvate nel muretto`);
+}
+function sessionsPanel(r){
+  const list=Object.entries(r.sessions||{}).sort((a,b)=>String(a[1].inizio).localeCompare(String(b[1].inizio)));
+  const n=String(r.timingName||"").trim().toUpperCase(),isMe=p=>n&&String(p.nome||"").toUpperCase().includes(n);
+  const qs=list.filter(([,x])=>x.kind==="Qualifiche").slice(0,2);
+  let grid="";
+  if(qs.length){
+    const m={};qs.forEach(([,q],i)=>q.rows.forEach(p=>{const k=String(p.nome||"").toUpperCase();(m[k]=m[k]||{nome:p.nome,b:[]}).b[i]=p.migliore}));
+    const arr=Object.values(m).map(t=>({...t,sum:qs.length===2&&t.b[0]&&t.b[1]?t.b[0]+t.b[1]:null})).sort((a,b)=>(a.sum??1e9)-(b.sum??1e9)||(Math.min(...a.b.filter(Boolean))-Math.min(...b.b.filter(Boolean))));
+    grid=`<h3 class="label" style="margin:6px 0 0">Griglia: somma dei migliori tempi ${qs.length<2?"(manca la seconda qualifica)":""}</h3><div class="tbl-wrap"><table><thead><tr><th>Pos</th><th>Team</th><th class="r">Q1</th><th class="r">Q2</th><th class="r">Somma</th></tr></thead><tbody>${arr.map((t,i)=>`<tr class="${isMe(t)?"st-cur":""}"><td class="num">${i+1}</td><td>${esc(t.nome)}</td><td class="num r">${fmtLap(t.b[0])}</td><td class="num r">${fmtLap(t.b[1])}</td><td class="num r"><b>${t.sum?fmtLap(t.sum):"—"}</b></td></tr>`).join("")}</tbody></table></div>`;
+  }
+  return `<div class="panel"><div><h2 class="sec">Sessioni della giornata</h2><p class="hint">Libere, qualifiche e gara si salvano da sole a fine sessione, se qualcuno ha aperto il Live gara. Per riconoscere le vostre, scrivi il nome del team nel regolamento della gara.</p></div>
+  ${list.length?list.map(([k,x])=>{const me=x.rows.find(isMe);return `<details><summary class="row" style="cursor:pointer;gap:10px"><span class="pill ${KIND_PILL[x.kind]||""}">${esc(x.kind)}</span><b>${esc(x.titolo)}</b><span class="muted small mono">${x.inizio?esc(TIME.format(new Date(x.inizio))):""}${x.fine?"–"+esc(TIME.format(new Date(x.fine))):""}</span><span class="sp"></span>${me?`<span class="small">noi: <b>P${esc(me.pos)}</b> · <span class="mono">${fmtLap(me.migliore)}</span></span>`:""}<button class="btn icon sm" data-del-session="${esc(k)}" aria-label="Elimina sessione">✕</button></summary>
+    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Pos</th><th>Kart</th><th>Team</th><th class="r">Giri</th><th class="r">Migliore</th><th class="r">Distacco</th></tr></thead><tbody>${x.rows.map(p=>`<tr class="${isMe(p)?"st-cur":""}"><td class="num">${esc(p.pos??"")}</td><td class="num">#${esc(p.kart??"?")}</td><td>${esc(p.nome)}</td><td class="num r">${esc(p.giri??"")}</td><td class="num r">${fmtLap(p.migliore)}</td><td class="num r">${p.pos===1?"—":p.distaccoGiri?"+"+esc(p.distaccoGiri)+" g":p.distacco!=null?"+"+Number(p.distacco).toFixed(3):""}</td></tr>`).join("")}</tbody></table></div></details>`}).join(""):`<p class="hint">Nessuna sessione salvata per ora.</p>`}
+  ${grid}</div>`;
+}
 function addKartTimingLap(r,n,sec,key){
   if(n==null||!sec)return;n=String(n);const id=kartId(r.track,n),k=clone(S.karts[id]);
   if(k.seenT&&k.seenT[key])return;
@@ -1044,6 +1081,7 @@ function addKartTimingLap(r,n,sec,key){
 }
 /* quando un team cambia kart, il suo miglior giro con il kart lasciato finisce nei tempi visti di quel kart */
 function onTiming(){
+  const r0=currentRace();if(r0&&T&&T.precedente&&T.precedente.classifica&&sesRelevant(r0,T.precedente,T.precedente.classifica))saveSession(r0,T.precedente,T.precedente.classifica);
   const ses=tSession(),r=currentRace();if(!ses||!ses.live||!r)return;
   const ls=liveState(r,Date.now());if(!ls||ls.L.finishedAt)return;
   for(const p of ses.rows){
@@ -1076,18 +1114,30 @@ function renderTiming(){
   if(!ses){el.innerHTML=`<div class="row"><h2 class="sec">Live timing</h2><span class="sp"></span><span class="pill">${tErr?"non raggiungibile":"in attesa"}</span></div><p class="hint">${esc(tErr||"Collegamento al timing del kartodromo in corso…")}</p>`;return}
   const req=num(r&&r.pitStops),our=tOur(r,ses.rows),age=Math.round((Date.now()-tAt)/1000);
   const st=ses.live?`<span class="pill bad">● In corso</span>`:T&&T.classifica&&T.classifica.length?`<span class="pill">Finita</span>`:`<span class="pill">Ultima sessione</span>`;
+  const kind=sesKind(ses.s),kp=`<span class="pill ${KIND_PILL[kind]||""}">${kind}</span>`;
+  let startBanner="";
+  if(ses.live&&kind==="Gara"&&ses.s.inizio&&r&&!(r.live&&r.live.startedAt)&&sesRelevant(r,ses.s,ses.rows))startBanner=`<div class="alert bad row" style="justify-content:space-between">Il timing dice che la gara è partita alle ${esc(TIMES.format(new Date(ses.s.inizio)))}.<button class="btn sm primary" data-start-timing="${new Date(ses.s.inizio).getTime()}">Avvia il muretto da quell'orario</button></div>`;
   const rem=ses.live&&ses.s.rimanenteSec?`<span class="pill acc mono">rimangono ${fmtClock(ses.s.rimanenteSec*1000)}</span>`:"";
-  const rows=ses.rows.map(p=>{const tp=teamPits(p),me=our&&p.id===our.id;
+  const rows=[...ses.rows].sort((a,b)=>(a.posizione??999)-(b.posizione??999)).map(p=>{const tp=teamPits(p),me=our&&p.id===our.id;
     const gap=p.posizione===1?"—":p.distaccoGiri?`+${p.distaccoGiri} g`:p.distacco!=null?"+"+Number(p.distacco).toFixed(3):"";
-    return `<tr class="${me?"st-cur":""}"><td class="num">${p.posizione??""}</td><td class="num"><b>#${esc(p.kart??"?")}</b></td><td>${esc(p.nome||"")}${me?` <span class="pill acc">noi</span>`:""}</td><td class="num r">${p.giri??""}</td><td class="num r">${fmtLap(p.ultimo)}</td><td class="num r">${fmtLap(p.migliore)}</td><td class="num r">${esc(gap)}</td><td class="num r">${req?`<span class="pill ${tp.n>=req?"good":""}">${tp.n}/${req}</span>`:tp.n}</td><td class="num r">${tp.lapsSince}</td><td class="num r">${fmtLap(tp.bestSince)}</td><td>${p.box?`<span class="pill warn">box</span>`:""}</td></tr>`}).join("");
+    return `<tr class="${me?"st-cur":""}"><td class="num">${p.posizione??""}</td><td class="num"><b>#${esc(p.kart??"?")}</b></td><td>${esc(p.nome||"")}${me?` <span class="pill acc">noi</span>`:""}</td><td class="num r">${p.giri??""}</td><td class="num r">${fmtLap(p.ultimo)}</td><td class="num r">${fmtLap(p.migliore)}</td><td class="num r">${esc(gap)}</td><td class="num r">${req?`<span class="pill ${tp.n>=req?"good":""}">${tp.n}/${req}</span>`:tp.n}</td><td class="num r">${tp.lapsSince}</td><td class="num r">${fmtClock(stintTime(p,ses.live)*1000)}</td><td class="num r">${fmtLap(tp.bestSince)}</td><td>${p.box?`<span class="pill warn">box</span>`:""}</td></tr>`}).join("");
   let strip="";
-  if(our){const tp=teamPits(our);strip=`<div class="kv"><div><span class="label">Posizione</span><b>P${esc(our.posizione??"–")}</b></div><div><span class="label">Giri</span><b>${esc(our.giri??"–")}</b></div><div><span class="label">Ultimo</span><b>${fmtLap(our.ultimo)}</b></div><div><span class="label">Migliore</span><b>${fmtLap(our.migliore)}</b></div><div><span class="label">Soste (timing)</span><b>${tp.n}${req?" / "+req:""}</b></div><div><span class="label">Giri nello stint</span><b>${tp.lapsSince}</b></div><div><span class="label">Kart</span><b>#${esc(our.kart??"?")}</b></div></div>${timingAlerts(r,our)}`}
+  if(our){const tp=teamPits(our);strip=`<div class="kv"><div><span class="label">Posizione</span><b>P${esc(our.posizione??"–")}</b></div><div><span class="label">Giri</span><b>${esc(our.giri??"–")}</b></div><div><span class="label">Ultimo</span><b>${fmtLap(our.ultimo)}</b></div><div><span class="label">Migliore</span><b>${fmtLap(our.migliore)}</b></div><div><span class="label">Soste (timing)</span><b>${tp.n}${req?" / "+req:""}</b></div><div><span class="label">Giri nello stint</span><b>${tp.lapsSince}</b></div><div><span class="label">In pista da</span><b>${fmtClock(stintTime(our,ses.live)*1000)}</b></div><div><span class="label">Kart</span><b>#${esc(our.kart??"?")}</b></div></div>${timingAlerts(r,our)}`}
   else strip=`<p class="hint">Non trovo il vostro team nel timing. Scrivi il nome come appare sul tabellone in Gare → Regolamento → "Nome team nel live timing", oppure registra il kart in partenza.</p>`;
-  el.innerHTML=`<div class="row"><div><h2 class="sec">Live timing · ${esc(ses.s.titolo||"")}</h2><p class="hint">Dati ufficiali del kartodromo, aggiornati ogni 2 secondi${tAt?` · ultimo ${age}s fa`:""}${tErr?" · "+esc(tErr):""}.${ses.best?` Giro migliore: <b class="mono">${fmtLap(ses.best.tempo)}</b> ${esc(ses.best.nome||"")} (kart #${esc(ses.best.kart??"?")}).`:""}</p></div><span class="sp"></span>${rem}${st}</div>
-  ${strip}
-  <div class="tbl-wrap"><table><thead><tr><th>Pos</th><th>Kart</th><th>Team</th><th class="r">Giri</th><th class="r">Ultimo</th><th class="r">Migliore</th><th class="r">Distacco</th><th class="r">Soste</th><th class="r">Giri stint</th><th class="r">Best stint</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  el.innerHTML=`<div class="row"><div><h2 class="sec">Live timing · ${esc(ses.s.titolo||"")}</h2><p class="hint">Dati ufficiali del kartodromo, aggiornati ogni 2 secondi${tAt?` · ultimo ${age}s fa`:""}${tErr?" · "+esc(tErr):""}.${ses.best?` Giro migliore: <b class="mono">${fmtLap(ses.best.tempo)}</b> ${esc(ses.best.nome||"")} (kart #${esc(ses.best.kart??"?")}).`:""}</p></div><span class="sp"></span>${kp}${rem}${st}</div>
+  ${startBanner}${strip}
+  <div class="tbl-wrap"><table><thead><tr><th>Pos</th><th>Kart</th><th>Team</th><th class="r">Giri</th><th class="r">Ultimo</th><th class="r">Migliore</th><th class="r">Distacco</th><th class="r">Soste</th><th class="r">Giri stint</th><th class="r">In pista da</th><th class="r">Best stint</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="hint">Soste e giri stint sono stimati dai tempi: un giro più lento di 30 secondi rispetto al solito conta come passaggio ai box. Quando un team cambia kart, il suo miglior giro con il kart lasciato va nei tempi visti di quel kart.</p>`;
 }
+document.addEventListener("click",e=>{
+  const sb=e.target.closest("[data-start-timing]");
+  if(sb){const r=currentRace();if(!r||(r.live&&r.live.startedAt))return;const at=num(sb.dataset.startTiming);const ses=tSession(),our=ses?tOur(r,ses.rows):null;
+    const d=($("#start-drv")&&$("#start-drv").value)||startOf(r)||(drivers()[0]||{}).id;const k=($("#start-kart")&&$("#start-kart").value.trim())||(our&&our.kart!=null?String(our.kart):"")||r.kart||null;
+    if(!d){toast("Scegli prima l'equipaggio in Strategia.");return}
+    const x=clone(S.races[r.id]);x.live={startedAt:at,events:[{at,driverId:d,kart:k||null,lapStart:0}]};save("races",r.id,x);toast("Muretto avviato con l'orario del timing");return}
+  const ds=e.target.closest("[data-del-session]");
+  if(ds){e.preventDefault();const r=currentRace();if(!r)return;if(!ds.classList.contains("armed")){ds.classList.add("armed","danger");ds.textContent="Elimina?";return}const x=clone(S.races[r.id]);if(x.sessions){delete x.sessions[ds.dataset.delSession];save("races",r.id,x)}return}
+});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-fill-kart]");if(!b)return;const i=$("#pit-kart");if(i){i.value=b.dataset.fillKart;i.dispatchEvent(new Event("input"));i.focus();i.scrollIntoView({block:"center",behavior:"smooth"})}});
 
 /* ---------- tema chiaro / scuro ---------- */
